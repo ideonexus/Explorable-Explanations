@@ -249,12 +249,13 @@ function renderCanvas() {
     }
 
     if (Math.abs(rangestart - rangeend) > 20) {
-         if (start < output) {
-              rangestart = start;
-              rangeend = output;
-          } else {
-              rangestart = output;
-              rangeend = start;            
+          rangestart = Math.min(start, output);
+          rangeend = Math.max(start, output);
+          //Multiplication hops start at 0, so 0 must stay on the line.
+          //(Without this, 3 * 7 started hopping from the middle of the screen.)
+          if (op == '*') {
+              rangestart = Math.min(rangestart, 0);
+              rangeend = Math.max(rangeend, 0);
           }
 
           //Pad numberline if < 20
