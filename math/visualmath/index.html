@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Visual Math: the number line, the coordinate plane, functions, trigonometry,
+  3D and a first look at calculus. Built on the Number Line app in this
+  collection. Part of Explorable Explanations, CC BY-NC-SA 4.0.
+-->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Visual Math</title>
+  <link rel="stylesheet" href="css/visualmath.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="home" href="../../index.html" title="Back to Explorable Explanations" aria-label="Back to Explorable Explanations">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <h1>Visual Math</h1>
+    <nav class="dims" id="dims" aria-label="Dimension"></nav>
+    <div class="settings">
+      <div class="seg" id="numberMode" role="group" aria-label="Number type">
+        <button data-v="whole" type="button">Integers</button>
+        <button data-v="real" type="button">Real</button>
+      </div>
+      <button class="icon-btn" id="gear" type="button" aria-label="Settings">⚙</button>
+      <span class="stars" id="stars" title="Stars earned">★ 0</span>
+    </div>
+  </header>
+  <div class="menu" id="menu" hidden></div>
+  <div class="menu gear" id="gearMenu" hidden></div>
+
+  <main class="stage" id="stage">
+    <canvas id="canvas"></canvas>
+    <div class="caption" id="caption" hidden></div>
+    <div class="toast" id="toast" hidden></div>
+    <div class="zoom" id="zoom">
+      <button type="button" data-z="in" aria-label="Zoom in">+</button>
+      <button type="button" data-z="out" aria-label="Zoom out">−</button>
+      <button type="button" data-z="fit" aria-label="Reset view">⤢</button>
+    </div>
+    <div class="readout" id="readout" hidden></div>
+  </main>
+
+  <section class="panel" id="panel"></section>
+
+  <script src="js/vm-core.js"></script>
+  <script src="js/vm-line.js"></script>
+  <script src="js/vm-plane.js"></script>
+  <script src="js/vm-expr.js"></script>
+  <script src="js/vm-func.js"></script>
+  <script src="js/vm-curves.js"></script>
+  <script src="js/vm-trig.js"></script>
+  <script src="js/vm-3d.js"></script>
+  <script src="js/vm-calc.js"></script>
+  <script src="js/vm-app.js"></script>
+</body>
+</html>
