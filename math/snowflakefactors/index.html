@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold, Snip, Factor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bench:#0b2a2a; --drawer:#103837; --drawer2:#184a48; --mat:#14534d; --rule:#2f7a70;
+  --paper:#f3f8fa; --ink:#e6f3f0; --soft:#a5c9c2; --handle:#ff8a3d; --handle-ink:#2b1200;
+  --good:#9be58b;
+  --disp:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --body:"Atkinson Hyperlegible",Verdana,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bench);color:var(--ink);font:400 16px/1.45 var(--body);display:flex;flex-direction:column;color-scheme:dark}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--drawer2);border:0;border-radius:6px;padding:8px 12px;min-height:40px;color:var(--ink)}
+button:hover:not(:disabled){background:#22605c}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--handle);outline-offset:2px}
+button.go{background:var(--handle);color:var(--handle-ink);font-weight:700}
+button.go:hover:not(:disabled){background:#ffa365}
+button[aria-pressed=true],button[aria-pressed=true]:hover:not(:disabled){background:var(--paper);color:#0b2a2a;font-weight:700}
+h1,h2,h3{font-family:var(--disp);margin:0;line-height:1.15;text-wrap:balance}
+h2{font-size:1.45rem} h3{font-size:1.05rem;margin-bottom:8px}
+p{margin:0 0 10px}
+a{color:#ffc093}
+header{display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;padding:10px 18px}
+h1{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none}
+.sp{flex:1}
+main{flex:1;min-height:0;padding:0 18px 14px}
+#bench{display:grid;grid-template-columns:310px minmax(0,1fr) 270px;gap:14px;height:100%}
+.side{overflow:auto;display:flex;flex-direction:column;gap:18px;padding:2px 4px 2px 2px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ticket{background:var(--paper);color:#12302f;border-radius:3px;padding:16px 16px 14px;position:relative}
+.ticket a{color:#8a3b00}
+.ticket button{background:#d5e5e6;color:#12302f}.ticket button:hover:not(:disabled){background:#c0d7d9}
+.ticket button.go{background:var(--handle)}
+.ticket h2{margin:0 0 8px}
+.ticket .res{border-top:2px dashed #9db9ba;margin-top:12px;padding-top:12px}
+#dots{display:flex;flex-wrap:wrap;gap:4px}
+#dots button{width:32px;min-height:32px;padding:0;font-size:.85rem}
+#dots button.done{box-shadow:inset 0 -4px var(--good)}
+#foldBtns button{flex:1 0 82px;border-left:8px solid var(--c);text-align:left;line-height:1.15}
+#foldBtns button small{display:block;color:var(--soft)}
+#matWrap{position:relative;min-height:320px;border-radius:10px;overflow:hidden;background:var(--mat);border:10px solid #0f4540}
+#mat{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#mat.cut{cursor:crosshair}
+#say{position:absolute;left:12px;right:12px;bottom:10px;text-align:center;pointer-events:none}
+#say span{display:inline-block;background:#082321;padding:7px 14px;border-radius:6px;max-width:60ch}
+#say span:empty{display:none}
+#ask{position:absolute;inset:0;display:grid;place-items:center;background:#0b2a2acc;padding:14px;overflow:auto}
+#ask .ticket{max-width:440px}
+#ask .opts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+#ask .opts button{flex:1 0 64px;font-weight:700;font-size:1.1rem}
+#ask .opts.long{flex-direction:column}#ask .opts.long button{font-size:1rem;font-weight:400;text-align:left;flex:none}
+#eq{font-family:var(--disp);font-size:1.35rem;font-weight:700;line-height:1.5}
+#eq b{display:inline-block;min-width:1.5em;text-align:center;border-radius:5px;color:#0b2a2a;background:var(--c);line-height:1.35}
+#edge{width:100%;display:block}
+label.chk{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--handle)}
+input[type=range]{accent-color:var(--handle);width:100%}
+#shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#shelf div{position:relative}
+#shelf button.f{padding:2px;width:100%;background:var(--mat);aspect-ratio:1;display:block}
+#shelf canvas,#peek canvas{width:100%;display:block}
+#shelf button.x{position:absolute;right:-2px;top:-2px;min-height:22px;width:22px;padding:0;line-height:1;border-radius:50%}
+.soft{color:var(--soft);font-size:.92rem}
+.page{height:100%;overflow:auto}
+#treeGrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+#treeBox{background:var(--mat);border-radius:10px;padding:12px;min-height:430px;display:flex;flex-direction:column}
+#tree{width:100%;height:min(56vh,480px);min-height:300px}
+#tree g.n{cursor:pointer}#tree g.n:focus-visible{outline:none}#tree g.n:focus-visible circle{stroke:var(--handle);stroke-width:5}
+#tree text{font-family:var(--disp);font-weight:700;text-anchor:middle;dominant-baseline:central}
+#splitRow{min-height:52px;justify-content:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.pf{display:inline-flex;gap:3px;align-items:center}
+.pf i{font:700 1rem/1.6 var(--disp);min-width:1.6em;padding:0 .3em;text-align:center;border-radius:5px;background:var(--c);color:#0b2a2a}
+.no{opacity:.55;text-decoration:line-through;padding:8px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-top:14px}
+#grid button{background:var(--mat);padding:8px;text-align:center;border-bottom:8px solid transparent}
+#grid button.dim{opacity:.18}
+#grid canvas{width:100%;display:block}
+#grid strong{font:800 1.4rem/1.2 var(--disp);display:block}
+.num{width:72px;background:#082321;border:2px solid var(--rule);border-radius:6px;padding:6px;text-align:center;font-weight:700}
+#printSheet{display:none}
+@media (max-width:1080px){
+  #bench{grid-template-columns:280px minmax(0,1fr)}
+  #bench>.side:last-child{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));overflow:visible}
+  #bench{height:auto}#matWrap{height:70vh}
+}
+@media (max-width:760px){
+  header,main{padding-left:10px;padding-right:10px}
+  h1{font-size:1.35rem}
+  nav button{padding:8px 9px}
+  #bench{display:flex;flex-direction:column}
+  #bench>.side:first-child{display:contents}
+  .side{overflow:visible}
+  #orderBox{order:0}#toolBox{order:2}#bench>.side:last-child{order:3}
+  #matWrap{order:1;height:min(62vh,110vw);min-height:360px;border-width:6px}
+  #treeGrid{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  body{background:#fff;color:#000;display:block}
+  header,main{display:none!important}
+  #printSheet{display:block;font-size:12pt}
+  #printSheet canvas{width:7.2in;display:block;margin:0 auto 8pt}
+  #printSheet h2{margin-bottom:6pt}
+  @page{margin:.5in}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fold, Snip, Factor</h1>
+  <nav aria-label="Sections">
+    <button data-tab="table">Blizzard</button>
+    <button data-tab="free">Workshop</button>
+    <button data-tab="tree">Factor Trees</button>
+    <button data-tab="orders">Exercises</button>
+  </nav>
+  <span class="sp"></span>
+  <button id="mute" aria-pressed="false">Sound off</button>
+</header>
+<main>
+  <div id="bench">
+    <div class="side">
+      <div id="orderBox">
+        <div id="dots" style="margin-bottom:12px" aria-label="Choose an exercise"></div>
+        <div class="ticket" id="ticket"></div>
+      </div>
+      <div id="toolBox" style="display:flex;flex-direction:column;gap:18px">
+        <section><h3>Fold</h3><div class="row" id="foldBtns"></div></section>
+        <section><h3>Cut</h3>
+          <div class="row" id="cutTools">
+            <button data-t="snip">Straight snip</button><button data-t="free">Scissors</button>
+            <button data-t="diamond">Diamond</button><button data-t="circle">Circle</button><button data-t="tri">Triangle</button><button data-t="heart">Heart</button>
+          </div>
+          <label id="sizeRow" style="display:block;margin-top:8px">Punch size <input type="range" id="size" min="2" max="20" value="8"></label>
+          <div class="row" style="margin-top:8px"><button id="auto">Cut for me</button><button id="undo">Undo</button><button id="fresh">New sheet</button></div>
+        </section>
+        <button class="go" id="unfold" style="font-size:1.15rem;min-height:52px">Unfold</button>
+      </div>
+    </div>
+    <div id="matWrap">
+      <canvas id="mat" aria-label="Cutting mat with your folded paper"></canvas>
+      <div id="say" aria-live="polite"><span></span></div>
+      <div id="ask" hidden></div>
+    </div>
+    <div class="side">
+      <section><h3>Layers of paper, seen from the edge</h3><svg id="edge" viewBox="0 0 270 130" role="img"></svg><div id="eq"></div></section>
+      <section id="peekBox"><h3>Peek</h3><div id="peek"><canvas width="360" height="360"></canvas></div></section>
+      <section><h3>Show</h3>
+        <label class="chk"><input type="checkbox" id="oCount" checked> Count the points</label>
+        <label class="chk"><input type="checkbox" id="oPairs"> Color the 2 layers in each point</label>
+        <label class="chk"><input type="checkbox" id="oCrease"> Creases, colored by fold</label>
+        <label class="chk" id="peekChk"><input type="checkbox" id="oPeek"> Peek while cutting</label>
+        <label class="chk" id="predChk"><input type="checkbox" id="oPred"> Ask me to predict first</label>
+      </section>
+      <section><h3>Keep</h3>
+        <div class="row"><button id="keep">Put on shelf</button><button id="png">Save picture</button><button id="print">Print folding guide</button></div>
+        <div id="shelf" style="margin-top:10px"></div>
+        <p class="soft" id="shelfEmpty">Snowflakes on your shelf stay here for next time.</p>
+      </section>
+      <p class="soft">Based on Ryan Moulton’s lesson <a href="https://moultano.wordpress.com/2026/05/01/cutting-snowflakes-and-prime-factorization/" target="_blank" rel="noopener">Cutting Snowflakes and Prime Factorization</a>.</p>
+    </div>
+  </div>
+
+  <div id="treePage" class="page" hidden>
+    <div id="treeGrid">
+      <div id="treeBox">
+        <div class="row"><label for="tn">Points on the snowflake</label>
+          <button id="tMinus" aria-label="One fewer">−</button><input class="num" id="tn" type="number" min="1" max="36" value="6"><button id="tPlus" aria-label="One more">+</button>
+          <span id="tLayers" style="font-weight:700"></span><span class="sp"></span><button id="tReset">Start this tree again</button></div>
+        <svg id="tree"></svg>
+        <div class="row" id="splitRow"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <section><h2 id="tHead"></h2><p id="tText" style="margin-top:8px"></p></section>
+        <section><h3>Different trees you’ve found</h3><div id="tFound"></div></section>
+        <section id="tOrders"></section>
+      </div>
+    </div>
+  </div>
+
+  <div id="tablePage" class="page" hidden>
+    <h2>The same snips, folded 36 ways</h2>
+    <p style="max-width:70ch;margin-top:6px">Every flake below got the same cuts. Only the folding changed. Primes work like primary colors: blue twos, yellow threes and red fives mix with the other primes to make every number. Pick a snowflake to open it in the Workshop.</p>
+    <div class="row">
+      <button id="gShuffle" class="go">Cut new snips</button>
+      <button id="gHide" aria-pressed="false">Hide the answers</button>
+      <span style="margin-left:8px">Show only</span>
+      <span class="row" id="gFilter"></span>
+    </div>
+    <div id="grid"></div>
+  </div>
+</main>
+<div id="printSheet"></div>
+
+<script>
+'use strict';
+/* ───────────── Number logic ───────────── */
+const TAU=Math.PI*2, MAXL=72;
+const PRIMES=[2,3,5,7,11,13,17,19,23,29,31];
+const PCOL={2:'#6fc3ff',3:'#ffd84f',5:'#ff7a85',7:'#c3a2ff',11:'#a6e86b',13:'#ffab5e'};
+const pcol=p=>PCOL[p]||'#c9d6d6';
+const FOLDNAME={2:'in half',3:'in thirds',5:'in fifths',7:'in sevenths',11:'in 11ths',13:'in 13ths'};
+const foldName=p=>FOLDNAME[p]||`in ${p}${{23:'rds',31:'sts'}[p]||'ths'}`;
+const prod=a=>a.reduce((x,y)=>x*y,1);
+function factor(n){const o=[];for(let p=2;p*p<=n;p++)while(n%p===0){o.push(p);n/=p}if(n>1)o.push(n);return o}
+const isPrime=n=>n>1&&factor(n).length===1;
+function pairs(n){const o=[];for(let a=2;a*a<=n;a++)if(n%a===0)o.push([a,n/a]);return o}
+const treeMemo={};
+// Number of different factor trees, ignoring left/right
+function treeCount(n){if(treeMemo[n])return treeMemo[n];if(isPrime(n))return 1;
+  return treeMemo[n]=pairs(n).reduce((s,[a,b])=>s+(a===b?treeCount(a)*(treeCount(a)+1)/2:treeCount(a)*treeCount(b)),0)}
+function orders(ms){const out=[],left={};ms.forEach(p=>left[p]=(left[p]||0)+1);
+  (function go(cur){if(cur.length===ms.length){out.push(cur.slice());return}
+    for(const k of Object.keys(left).map(Number).sort((a,b)=>a-b))if(left[k]){left[k]--;cur.push(k);go(cur);cur.pop();left[k]++}})([]);return out}
+// An odd number of creases meeting in the middle of a flat sheet can't fold flat.
+// After the first fold the centre sits on the paper's edge, so any fold works.
+function foldProblem(folds,k){if(!folds.length&&k%2)return 'odd-first';if(prod(folds)*k>MAXL)return 'thick';return null}
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';
+function powText(n){if(n===1)return '1';const f=factor(n),c={};f.forEach(p=>c[p]=(c[p]||0)+1);
+  return Object.entries(c).map(([p,e])=>p+(e>1?String(e).split('').map(d=>SUP[d]).join(''):'')).join(' × ')}
+const pfHTML=ms=>`<span class="pf">${ms.map((p,i)=>(i?'×':'')+`<i style="--c:${pcol(p)}">${p}</i>`).join('')}</span>`;
+const pts=n=>n===1?'1 point':n+' points';
+
+/* ───────────── Paper geometry ─────────────
+   The folded stack is a wedge: centre of the paper at (0,0), radius 1,
+   running from angle 0 to a = 360°/layers. Cuts are polygons in those units. */
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c}
+function buildMask(L,cuts,R){
+  const a=TAU/L,pad=3,ox=a>Math.PI/2+1e-6?R+pad:pad,oy=a>Math.PI+1e-6?R+pad:pad;
+  const w=ox+R+pad,h=oy+R*(a>=Math.PI/2-1e-6?1:Math.sin(a))+pad,c=mkCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});
+  g.translate(ox,oy);g.scale(R,R);g.fillStyle=g.strokeStyle='#fff';g.lineWidth=1.3/R;g.lineJoin='round';
+  g.beginPath();if(L===1)g.arc(0,0,1,0,TAU);else{g.moveTo(0,0);g.arc(0,0,1,0,a);g.closePath()}
+  g.fill();g.stroke();
+  const m={c,ox,oy,R,L,a,arm:0,ok:true};
+  if(!cuts.length)return m;
+  g.globalCompositeOperation='destination-out';
+  for(const p of cuts){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fill()}
+  // Keep only the piece that stays in one part when it is unfolded.
+  const W=c.width,H=c.height,img=g.getImageData(0,0,W,H),d=img.data,lab=new Int32Array(W*H),st=new Int32Array(W*H);
+  const ca=Math.cos(a),sa=Math.sin(a);let id=0,best=0,bestN=0;
+  for(let s=0;s<W*H;s++){
+    if(lab[s]||d[s*4+3]<110)continue;
+    id++;let sp=0,n=0,t0=false,ta=false,apex=false;st[sp++]=s;lab[s]=id;
+    while(sp){const i=st[--sp],x=i%W,y=(i/W)|0;n++;
+      const X=x+.5-ox,Y=y+.5-oy;
+      if(X*X+Y*Y<9)apex=true;
+      if(X>0&&Math.abs(Y)<2)t0=true;
+      if(X*ca+Y*sa>0&&Math.abs(X*sa-Y*ca)<2)ta=true;
+      if(x>0&&!lab[i-1]&&d[i*4-1]>=110){lab[i-1]=id;st[sp++]=i-1}
+      if(x<W-1&&!lab[i+1]&&d[i*4+7]>=110){lab[i+1]=id;st[sp++]=i+1}
+      if(y>0&&!lab[i-W]&&d[(i-W)*4+3]>=110){lab[i-W]=id;st[sp++]=i-W}
+      if(y<H-1&&!lab[i+W]&&d[(i+W)*4+3]>=110){lab[i+W]=id;st[sp++]=i+W}
+    }
+    if((apex||(t0&&ta)||(L<=2&&(t0||ta)))&&n>bestN){best=id;bestN=n}
+  }
+  const full=R*R*a/2;
+  if(!best||bestN<full*.02){m.ok=false;return m}
+  if(id>1){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!d[i*4+3]||lab[i]===best)continue;
+      let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H&&lab[Y*W+X]===best){near=true;break}}
+      if(!near)d[i*4+3]=0}
+    g.globalCompositeOperation='source-over';g.putImageData(img,0,0)}
+  // Which crease do the points sit on?
+  const reach=(e)=>{for(let r=R;r>0;r--){const th=e?a-2/r:2/r,x=Math.round(ox+r*Math.cos(th)-.5),y=Math.round(oy+r*Math.sin(th)-.5);
+      if(x>=0&&y>=0&&x<W&&y<H&&d[(y*W+x)*4+3]>110)return r}return 0};
+  m.area=bestN;m.r0=reach(0)/R;m.ra=reach(1)/R;m.arm=m.ra>m.r0+.01?1:0;
+  return m}
+function tint(m,col){const c=mkCanvas(m.c.width,m.c.height),g=c.getContext('2d');g.drawImage(m.c,0,0);g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return c}
+// Draw wedge sections i0..i1-1 of the unfolded sheet (every other one is flipped)
+function drawSecs(g,m,img,i0,i1){for(let i=i0;i<i1;i++){g.save();
+    if(i%2){g.rotate((i+1)*m.a);g.scale(1,-1)}else g.rotate(i*m.a);
+    g.scale(1/m.R,1/m.R);g.drawImage(img,-m.ox,-m.oy);g.restore()}}
+const armOf=(i,arm,N)=>arm?((i%2?i:i+1)-1)/2%N:((i%2?i+1:i)/2)%N;
+function secPath(g,a,i){g.beginPath();g.moveTo(0,0);g.arc(0,0,1.02,i*a,(i+1)*a);g.closePath()}
+function drawFlat(cv,m,col='#f3f8fa'){const g=cv.getContext('2d'),s=cv.width/2;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+  g.translate(s,s);g.scale(s*.95,s*.95);g.rotate(-Math.PI/2-(m.arm?m.a:0));drawSecs(g,m,m.L===1&&col==='#f3f8fa'?tint(m,col):tint(m,col),0,m.L)}
+function rng(seed){let s=seed>>>0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd3=v=>Math.round(v*1000)/1000;
+// A random set of snips described by (radius, fraction across the wedge) so it suits any folding
+function design(seed,L){const r=rng(seed),a=TAU/L,flip=r()<.5,out=[];
+  const P=(rad,u)=>{const t=(flip?1-u:u)*a;return[rnd3(rad*Math.cos(t)),rnd3(rad*Math.sin(t))]};
+  const j=(v,w)=>v+(r()-.5)*w, val=.4+r()*.2;
+  const far=[];for(let u=1.04;u>=-.05;u-=.109)far.push(P(1.6,u));
+  const mid=r()<.7?[P(j(.76,.12),j(.24,.08)),P(j(.88,.08),j(.42,.08)),P(val+.1,j(.64,.08))]:[P((.97+val)/2,.5)];
+  out.push([P(1,-.04),P(.97,.02),...mid,P(val,1.04),...far]);
+  const nV=1+(r()*2|0);for(let i=0;i<nV;i++){const c=.14+(val-.2)*(i+.5+(r()-.5)*.3)/nV,h=.03+r()*.035;out.push([P(c-h,1.06),P(c+j(0,.05),.35+r()*.25),P(c+h,1.06)])}
+  const nA=2+(r()*2|0);for(let i=0;i<nA;i++){const c=.2+.62*(i+.5+(r()-.5)*.4)/nA,h=.03+r()*.04,dp=(c<.5?.3:.22)*(.6+r()*.5);out.push([P(c-h,-.06),P(c+j(0,.07),dp),P(c+h,-.06)])}
+  if(r()<.5){const q=.05+r()*.03,o=[];for(let k=0;k<12;k++)o.push([rnd3(q*Math.cos(k*TAU/12)),rnd3(q*Math.sin(k*TAU/12))]);out.push(o)}
+  return out}
+function goodDesign(seed,L,R){for(let k=0;k<30;k++){const cuts=design(seed+k*7919,L),m=buildMask(L,cuts,R);if(m.ok&&m.area>R*R*m.a/2*.15)return{cuts,m}}
+  const cuts=[];return{cuts,m:buildMask(L,cuts,R)}}
+function sideOf(p,a){let b=Math.atan2(p[1],p[0])-a/2;while(b>Math.PI)b-=TAU;while(b<=-Math.PI)b+=TAU;return Math.abs(b)>a/2?Math.sign(b):0}
+function snipPoly(p,q){const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<.03)return null;
+  const ux=dx/l,uy=dy/l;let nx=-uy,ny=ux,d=p[0]*nx+p[1]*ny;if(d<0){nx=-nx;ny=-ny}
+  const A=[p[0]-ux*5,p[1]-uy*5],B=[p[0]+ux*5,p[1]+uy*5];return[A,B,[B[0]+nx*5,B[1]+ny*5],[A[0]+nx*5,A[1]+ny*5]]}
+// A scissor path that runs right across the wedge cuts off everything beyond it; otherwise the loop is closed.
+function scissorPoly(path,a){const s=path[0],e=path[path.length-1],s1=sideOf(s,a),s2=sideOf(e,a);
+  if(s1&&s2&&s1!==s2){const w=Math.min(a/2+.3,Math.PI-.02),o=path.slice();for(let k=0;k<=10;k++){const b=a/2+s2*w*(1-k/5);o.push([4*Math.cos(b),4*Math.sin(b)])}return o}
+  return path.length>2?path:null}
+function punchPoly(t,c,s,a){const o=[],rot=a/2,put=(x,y)=>o.push([c[0]+s*(x*Math.cos(rot)-y*Math.sin(rot)),c[1]+s*(x*Math.sin(rot)+y*Math.cos(rot))]);
+  if(t==='diamond'){put(1.4,0);put(0,.7);put(-1.4,0);put(0,-.7)}
+  if(t==='tri'){put(1,0);put(-.6,.9);put(-.6,-.9)}
+  if(t==='circle')for(let k=0;k<32;k++)put(Math.cos(k*TAU/32),Math.sin(k*TAU/32));
+  if(t==='heart')for(let k=0;k<40;k++){const q=k*TAU/40;put((13*Math.cos(q)-5*Math.cos(2*q)-2*Math.cos(3*q)-Math.cos(4*q))/15,16*Math.sin(q)**3/15)}
+  return o}
+
+/* ───────────── Orders ───────────── */
+const ORDERS=[
+ {t:4,tools:[2],must:[2,2,2],pred:1,h:'Fold three times',p:'Fold your paper in half. Do it again. Do it one more time. Then make an angled snip and guess what you’ll get.',
+  win:'Three folds made 2 × 2 × 2 = 8 layers, but only 4 points! Each point is a mirror image of itself, with one layer on its left side and one on its right. So <b>every point uses 2 layers.</b>',pairs:1},
+ {t:8,tools:[2],pred:1,h:'Eight points',p:'Make a snowflake with 8 points. How many layers will you need?',win:'8 points need 16 layers, and 2 × 2 × 2 × 2 = 16. Four twos can be written 2⁴, said “two to the fourth.”'},
+ {t:6,tools:[2],h:'Six points, halves only',p:'Real snowflakes have 6 points. You can only fold in half. Try it. If you’re sure it won’t work, say so.',
+  win:'Right! Halves only give 2, 4, 8, 16… layers. Six points need 12, and 12 = 2 × 2 × <b>3</b>. No pile of twos ever makes a three.'},
+ {t:6,tools:[2,3],pred:1,h:'Six points, with thirds',p:'Now you can fold in thirds too. Make a 6-point snowflake, like a real one.',
+  win:'12 layers = 2 × 2 × 3. Real snowflakes have six sides because water molecules link up in hexagons when they freeze.'},
+ {t:6,tools:[2,3],diff:1,h:'Six again, another way',p:'Make 6 points again, but do the same folds in a different order.',
+  win:'Same folds, new order, same 12 layers. You can multiply in any order. The primes inside 12 are always two 2s and one 3.'},
+ {t:3,tools:[2,3],h:'Three points',p:'Make a 3-point snowflake.',win:'3 points need 6 layers: 2 × 3. The first half-fold gives each point its two sides. The other folds multiply to make the number of points.'},
+ {t:12,tools:[2,3],h:'Twelve points',p:'Make a 12-point snowflake. Some rare real ones look like this.',win:'24 layers = 2 × 2 × 2 × 3, or 2³ × 3.'},
+ {t:9,tools:[2,3],h:'Nine points',p:'Make a 9-point snowflake.',win:'18 layers = 2 × 3 × 3. You needed two 3s, and only one 2.'},
+ {t:10,tools:[2,3],h:'Ten points',p:'A customer wants 10 points. You have halves and thirds. Can it be done?',win:'10 points need 20 layers, and 20 = 2 × 2 × <b>5</b>. Twos and threes can’t build a five.'},
+ {t:5,tools:[2,3,5],h:'Five points',p:'Here’s a fold in fifths. It’s much harder with real paper! Make a 5-point star.',win:'10 layers = 2 × 5.'},
+ {t:10,tools:[2,3,5],h:'Ten points, with fifths',p:'Back to that customer. Make the 10-point snowflake.',win:'20 layers = 2 × 2 × 5. One more half-fold doubled your 5-point star.'},
+ {t:7,tools:[2,3,5],h:'Seven points',p:'You have halves, thirds and fifths. Can you make 7 points?',win:'7 is prime. It can’t be built from smaller numbers, so nothing but a fold in sevenths will do.'},
+ {t:7,tools:[2,3,5,7],h:'Seven points, with sevenths',p:'Here’s a fold in sevenths. Make the 7-point snowflake.',win:'14 layers = 2 × 7. Primes go on forever: 2, 3, 5, 7, 11, 13… and each one needs its own new fold.'},
+ {t:15,tools:[2,3,5,7],h:'Fifteen points',p:'Make a 15-point snowflake. Break the number of layers into primes first.',win:'30 layers = 2 × 3 × 5, one of each.'},
+ {t:30,tools:[2,3,5,7],h:'Thirty points',p:'The grand finale: a 30-point snowflake.',win:'60 layers = 2 × 2 × 3 × 5. Every whole number above 1 breaks into primes in exactly one way. That’s the Fundamental Theorem of Arithmetic, and you just folded it.'}
+];
+const possible=o=>factor(o.t*2).every(p=>o.tools.includes(p));
+function randomOrder(){const tools=[2,3,5,7];for(;;){const t=3+Math.random()*34|0,f=factor(t*2);if(f.some(p=>p>7))continue;
+    const o={t,tools:tools.slice(),rand:1,h:`${t} points`,p:`A customer wants a ${t}-point snowflake. Make it, or explain why you can’t.`};
+    const odd=f.filter(p=>p>2);if(odd.length&&Math.random()<.3){const x=odd[Math.random()*odd.length|0];o.tools=tools.filter(p=>p!==x)}
+    o.win=possible(o)?`${t*2} layers = ${powText(t*2)}.`:`${t} points need ${t*2} layers, and ${t*2} = ${powText(t*2)}. One of those folds is missing.`;return o}}
+
+/* ───────────── State ───────────── */
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('snowfactor.'+k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem('snowfactor.'+k,JSON.stringify(v))}catch(e){}}};
+const S={mode:'orders',folds:[],cuts:[],q:0,open:false,busy:false,tool:'snip',mask:null,img:null,drag:null,scraps:[],lvl:0,order:ORDERS[0],result:null,hint:0,
+  done:store.get('done',{}),six:store.get('six',[2,2,3]),shelf:store.get('shelf',[]),found:store.get('found',{}),muted:store.get('muted',false),labelT:0,wob:0};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv=$('mat'),cx=cv.getContext('2d');let W=0,H=0,D=1,layA=mkCanvas(1,1),layB=mkCanvas(1,1);
+const layers=()=>prod(S.folds), points=()=>layers()/2;
+function remask(){S.mask=buildMask(layers(),S.cuts,900);S.img=tint(S.mask,'#f3f8fa');drawPeek()}
+function say(t){$('say').firstElementChild.textContent=t||''}
+
+/* Sound: short filtered noise for paper and scissors */
+let AC;function noise(dur,f,vol){if(S.muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate*dur|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n)**2;const s=AC.createBufferSource(),q=AC.createBiquadFilter(),g=AC.createGain();q.type='bandpass';q.frequency.value=f;q.Q.value=.8;g.gain.value=vol;s.buffer=b;s.connect(q).connect(g).connect(AC.destination);s.start()}catch(e){}}
+
+/* ───────────── Drawing the mat ───────────── */
+const ease=t=>t*t*(3-2*t), lerp=(a,b,t)=>a+(b-a)*t;
+function cam(A){const full=A>Math.PI+1e-6,h=A/2,w=full?2:2*Math.sin(h),ht=full?2:1;
+  return{rot:full?-Math.PI/2-(S.mask.arm?S.mask.a:0):-Math.PI/2-h,cy:full?0:-.5,s:Math.min(W*.84/w,(H-76)*(full?.86:.94)/ht)}}
+function camAt(q){const n=Math.ceil(q);if(n===0)return cam(TAU);const p=ease(q-(n-1)),A=TAU/prod(S.folds.slice(0,n-1)),a=cam(A),b=cam(A/S.folds[n-1]);
+  return{rot:lerp(a.rot,b.rot,p),cy:lerp(a.cy,b.cy,p),s:lerp(a.s,b.s,p)}}
+function applyCam(g,c){g.setTransform(D,0,0,D,0,0);g.translate(W/2,(H-40)/2+6);g.scale(c.s,c.s);g.translate(0,-c.cy);g.rotate(c.rot)}
+function toPaper(e){const r=cv.getBoundingClientRect(),c=camAt(S.q),x=(e.clientX-r.left-W/2)/c.s,y=(e.clientY-r.top-(H-40)/2-6)/c.s+c.cy,k=Math.cos(-c.rot),s=Math.sin(-c.rot);return[x*k-y*s,x*s+y*k]}
+function drawMat(){const g=cx;g.setTransform(D,0,0,D,0,0);g.fillStyle='#14534d';g.fillRect(0,0,W,H);g.lineWidth=1;
+  const st=28,x0=(W/2)%st,y0=(H/2)%st;for(let pass=0;pass<2;pass++){g.strokeStyle=pass?'#2f7a70':'#1b5f58';g.beginPath();
+    for(let x=x0-st,i=-Math.round((W/2-x0)/st)-1;x<W+st;x+=st,i++)if((i%5===0)==!!pass){g.moveTo(Math.round(x)+.5,0);g.lineTo(Math.round(x)+.5,H)}
+    for(let y=y0-st,i=-Math.round((H/2-y0)/st)-1;y<H+st;y+=st,i++)if((i%5===0)==!!pass){g.moveTo(0,Math.round(y)+.5);g.lineTo(W,Math.round(y)+.5)}g.stroke()}}
+function creaseStep(i){const L=layers();for(let s=1;s<=S.folds.length;s++){const per=L/prod(S.folds.slice(0,s));if(i%per===0)return s}return 0}
+function decorate(g,i0,i1){ // subtle paper shading, pair colors and creases, only where there is paper
+  const m=S.mask,L=m.L,N=L/2;g.globalCompositeOperation='source-atop';
+  for(let i=i0;i<i1;i++){if(L<2)break;secPath(g,m.a,i);
+    if($('oPairs').checked&&S.cuts.length){const k=armOf(i,m.arm,N);g.fillStyle=`hsl(${k*360/N+200} 85% ${(i%2)?72:84}%)`}
+    else g.fillStyle=i%2?'#1d5a7a1c':'#ffffff00';g.fill()}
+  if(L>1)for(let i=i0;i<=i1;i++){if((i===i0||i===i1)&&i1-i0<L)continue;if(i===i1)continue;const on=$('oCrease').checked;g.strokeStyle=on?pcolDark(S.folds[creaseStep(i)-1]):'#1d5a7a30';g.lineWidth=(on?3:1)/camNow.s;
+    g.beginPath();g.moveTo(0,0);g.lineTo(1.02*Math.cos(i*m.a),1.02*Math.sin(i*m.a));g.stroke()}
+  g.globalCompositeOperation='source-over'}
+const pcolDark=p=>({2:'#1683d6',3:'#d99a00',5:'#e2384a',7:'#7d4fe0',11:'#4c9a12',13:'#d96b0c'})[p]||'#6b7f80';
+let camNow={s:1,cy:0,rot:0};
+function blit(lay,dy=0,shadow=true){cx.setTransform(1,0,0,1,0,0);cx.save();if(shadow){cx.shadowColor='#04191880';cx.shadowBlur=14*D;cx.shadowOffsetY=5*D}cx.drawImage(lay,0,dy*D);cx.restore()}
+function render(){
+  if(!W||!S.mask)return;drawMat();
+  const q=S.q,n=Math.ceil(q),m=S.mask,c=camNow=camAt(q);
+  if(S.wob)c.rot+=Math.sin(S.wob*18)*.05*S.wob;
+  const ga=layA.getContext('2d'),gb=layB.getContext('2d');
+  ga.setTransform(1,0,0,1,0,0);ga.clearRect(0,0,layA.width,layA.height);
+  let i1,fl=null;
+  if(n===0)i1=m.L;else{
+    const k=S.folds[n-1],p=q-(n-1),per=m.L/prod(S.folds.slice(0,n)),f=p*(k-1),dn=Math.min(Math.floor(f+1e-9),k-1);
+    if(dn>=k-1)i1=per;else{const j=k-1-dn;i1=j*per;fl={i0:i1,i1:i1+per,th:Math.PI*ease(f-dn),cr:i1*m.a}}}
+  applyCam(ga,c);drawSecs(ga,m,S.img,0,i1);decorate(ga,0,i1);
+  if(q===n&&n>0&&m.L>1){ // thickness of the stack
+    const t=Math.min(m.L-1,14),gs=layB.getContext('2d');gs.setTransform(1,0,0,1,0,0);gs.globalCompositeOperation='copy';gs.drawImage(layA,0,0);gs.globalCompositeOperation='source-in';gs.fillStyle='#a9c3cb';gs.fillRect(0,0,layB.width,layB.height);gs.globalCompositeOperation='source-over';
+    for(let i=t;i>0;i--)blit(layB,i*1.2,i===t)}
+  blit(layA,0,!(q===n&&n>0));
+  if(fl){gb.setTransform(1,0,0,1,0,0);gb.clearRect(0,0,layB.width,layB.height);applyCam(gb,c);gb.rotate(fl.cr);gb.scale(1,Math.cos(fl.th)||1e-4);gb.rotate(-fl.cr);
+    drawSecs(gb,m,S.img,fl.i0,fl.i1);decorate(gb,fl.i0,fl.i1);
+    gb.setTransform(1,0,0,1,0,0);gb.globalCompositeOperation='source-atop';gb.fillStyle=`rgba(20,70,90,${.30*Math.sin(fl.th)+(fl.th>Math.PI/2?.07:0)})`;gb.fillRect(0,0,layB.width,layB.height);gb.globalCompositeOperation='source-over';blit(layB)}
+  for(const s of S.scraps){cx.save();cx.globalAlpha=Math.max(0,1-s.t);applyCamPlain(c,s.t);cx.scale(1/m.R,1/m.R);cx.drawImage(s.img,-m.ox,-m.oy);cx.restore()}
+  if(S.open&&q===0&&$('oCount').checked&&S.cuts.length)drawLabels(c);
+  if(S.drag)drawDrag(c)}
+function applyCamPlain(c,t){cx.setTransform(D,0,0,D,0,0);cx.translate(0,t*t*H*.5);cx.translate(W/2,(H-40)/2+6);cx.scale(c.s,c.s);cx.translate(0,-c.cy);cx.rotate(c.rot+t*.15)}
+function drawLabels(c){const N=points(),m=S.mask,show=Math.min(N,Math.floor(S.labelT));cx.setTransform(D,0,0,D,0,0);
+  const fs=Math.max(11,Math.min(26,c.s*TAU/N*.42));cx.font=`800 ${fs}px "Bricolage Grotesque",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#ffc093';
+  const rr=Math.min(1.09,Math.max(m.r0,m.ra)+.09)*c.s;
+  for(let k=0;k<show;k++){const th=-Math.PI/2+k*TAU/N;cx.fillText(k+1,W/2+rr*Math.cos(th),(H-40)/2+6+rr*Math.sin(th))}}
+function drawDrag(c){const d=S.drag;let poly=null,line=d.path;if(S.tool==='snip'){line=[d.path[0],d.path[d.path.length-1]];poly=snipPoly(...line)}
+  else if(S.tool==='free')poly=scissorPoly(d.path,S.mask.a);else{poly=punchPoly(S.tool,d.path[d.path.length-1],punchSize(),S.mask.a);line=poly.concat([poly[0]])}
+  applyCam(cx,c);const path=(pl)=>{cx.beginPath();pl.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]))};
+  if(poly){cx.save();secPath(cx,S.mask.a,0);cx.clip();path(poly);cx.fillStyle='#ff8a3d55';cx.fill();cx.restore()}
+  path(line);cx.strokeStyle='#ff6a0d';cx.lineWidth=2.5/c.s;cx.setLineDash(S.tool==='snip'?[8/c.s,5/c.s]:[]);cx.stroke();cx.setLineDash([])}
+const punchSize=()=>+$('size').value/100;
+function size(){const r=$('matWrap'),w=r.clientWidth,h=r.clientHeight;if(!w||!h)return;W=w;H=h;D=Math.min(2,devicePixelRatio||1);cv.width=layA.width=layB.width=Math.round(w*D);cv.height=layA.height=layB.height=Math.round(h*D);render()}
+new ResizeObserver(size).observe($('matWrap'));
+
+/* ───────────── Animation ───────────── */
+function tween(ms,step){return new Promise(res=>{if(calm)ms=Math.min(ms,60);const t0=performance.now();(function f(t){const p=Math.min(1,Math.max(0,(t-t0)/ms));step(p);render();p<1?requestAnimationFrame(f):res()})(t0)})}
+const foldMs=k=>k===2?620:Math.min(1500,420+k*170);
+async function goQ(to){while(Math.abs(S.q-to)>1e-6){const from=S.q,up=to>from,next=up?Math.floor(from)+1:Math.ceil(from)-1,k=S.folds[(up?next:next+1)-1];noise(.28,up?1400:2000,.5);await tween(foldMs(k),p=>S.q=p>=1?next:lerp(from,next,p))}}
+
+/* ───────────── Actions ───────────── */
+async function act(fn){if(S.busy)return;S.busy=true;refresh();try{await fn()}finally{S.busy=false;refresh();render()}}
+function canTool(k){return S.mode!=='orders'||S.order.tools.includes(k)}
+function doFold(k){if(S.open||S.cuts.length||!canTool(k))return;return act(async()=>{
+  const pr=foldProblem(S.folds,k);
+  if(pr==='odd-first'){say(`A flat sheet won’t fold ${foldName(k)} around its middle. An odd number of creases meeting at one spot can’t lie flat. Fold in half first.`);await tween(700,p=>S.wob=1-p);S.wob=0;return}
+  if(pr){say(`That would be ${layers()*k} layers. This bench stops at ${MAXL}.`);return}
+  S.folds.push(k);remask();S.q=S.folds.length-1;say('');edgeView();await goQ(S.folds.length);if(S.folds.length===1)say('Keep folding, or drag across the paper to cut.')})}
+function addCut(polys){const cuts=S.cuts.concat(polys.map(p=>p.map(q=>[rnd3(q[0]),rnd3(q[1])]))),m=buildMask(layers(),cuts,900);
+  if(!m.ok){say('That cut would make the snowflake fall to pieces. Leave some paper joining both folded edges.');return false}
+  const scrap=tint(S.mask,'#dbe9ee'),g=scrap.getContext('2d');g.globalCompositeOperation='destination-out';g.drawImage(m.c,0,0);
+  const d=g.getImageData(0,0,scrap.width,scrap.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>128)n++;if(n<30){say('That missed the paper. Drag across the folded wedge.');return false}
+  S.cuts=cuts;S.mask=m;S.img=tint(m,'#f3f8fa');drawPeek();say('');noise(.12,4200,.7);
+  const s={img:scrap,t:0};S.scraps.push(s);tween(700,p=>s.t=p).then(()=>{S.scraps=S.scraps.filter(x=>x!==s);render()});refresh();return true}
+function autoCut(){if(S.open||S.busy||!S.folds.length)return;S.cuts=[];remask();addCut(goodDesign(Math.random()*1e9|0,layers(),300).cuts)}
+function undo(){if(S.busy)return;if(S.open)return act(async()=>{S.open=false;S.result=null;say('');await goQ(S.folds.length)});
+  if(S.cuts.length){S.cuts.pop();remask();say('');refresh();render();return}
+  if(S.folds.length)return act(async()=>{await goQ(S.folds.length-1);S.folds.pop();remask()})}
+function fresh(){if(S.busy)return;S.folds=[];S.cuts=[];S.q=0;S.open=false;S.scraps=[];S.result=null;remask();say('A fresh sheet. Start with a fold.');refresh();render()}
+async function load(folds,cuts,open){S.folds=folds.slice();S.cuts=(cuts||[]).map(p=>p.map(q=>q.slice()));S.open=!!open;S.result=null;S.scraps=[];remask();S.labelT=99;S.q=open?0:S.folds.length;say('');refresh();render()}
+async function loadFolding(folds){S.folds=[];S.cuts=[];S.q=0;S.open=false;remask();for(const k of folds)await doFold(k)}
+function ask(html,opts,long){return new Promise(res=>{const a=$('ask');a.innerHTML=`<div class="ticket">${html}<div class="opts ${long?'long':''}"></div></div>`;const o=a.querySelector('.opts');
+  opts.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>{a.hidden=true;res(i)};o.append(b)});a.hidden=false;o.firstChild.focus({preventScroll:true})})}
+function predictions(L,nf){const s=new Set([L/2,L,nf]);for(const x of [L/4,L/2+1,L/2+2,L+2]){if(s.size>=4)break;if(Number.isInteger(x)&&x>0)s.add(x)}return[...s].sort((a,b)=>a-b)}
+function unfold(){if(S.open)return undo();if(!S.folds.length){say('Fold the paper first.');return}if(!S.cuts.length){say('Make a cut first: drag across the paper, or press “Cut for me.”');return}
+  $('matWrap').scrollIntoView({block:'nearest'});return act(async()=>{let guess=null;const N=points(),doAsk=S.mode==='orders'?S.order.pred:$('oPred').checked;
+    if(doAsk){const o=predictions(layers(),S.folds.length),i=await ask(`<h2>How many points will it have?</h2><p>You folded ${S.folds.map(foldName).join(', then ')}. Make your best guess before you unfold.</p>`,o);guess=o[i]}
+    S.open=true;S.labelT=0;if(S.mode==='orders'&&S.order.pairs)$('oPairs').checked=false;await goQ(0);
+    if($('oCount').checked)await tween(Math.min(1800,250+N*130),p=>S.labelT=p*N+.01);S.labelT=N;
+    const g=guess===null?'':guess===N?'You guessed it! ':`You guessed ${guess}. `;
+    say(`${g}${layers()} layers made ${pts(N)}.`);
+    if(S.mode==='orders')judge(N)})}
+function judge(N){const o=S.order,key=S.folds.join();
+  if(N!==o.t)S.result={ok:false,h:`That’s ${pts(N)}. This exercise needs ${o.t}.`,p:N<o.t?'You need more layers. Fold it back up, undo the cuts, and change the folding.':'That’s too many layers. Start again with different folds.'};
+  else if(o.diff&&key===S.six.join())S.result={ok:false,h:'Six points, but the same order as last time.',p:`Last time you folded ${S.six.map(foldName).join(', ')}. Mix it up.`};
+  else if(o.must&&key!==o.must.join())S.result={ok:false,h:'Use three half-folds for this one.',p:''};
+  else{if(o===ORDERS[3]){S.six=S.folds.slice();store.set('six',S.six)}win()}
+  ticket()}
+function win(){S.result={ok:true,h:'You did it!',p:S.order.win};if(!S.order.rand){S.done[S.lvl]=1;store.set('done',S.done)}if(S.order.pairs)$('oPairs').checked=true;dots();render()}
+async function cant(){if(S.busy)return;const o=S.order,f=factor(o.t*2);
+  if(possible(o)){S.result={ok:false,h:'It can be done.',p:`${o.t} points need ${o.t*2} layers. Break ${o.t*2} into primes and check them against your folds.`};ticket();return}
+  const miss=f.find(p=>!o.tools.includes(p)),c=[`${o.t*2} layers needs a ${miss}, and these folds can’t make one.`,'It just needs more folds in half.',o.t%2?'Snowflakes can’t have an odd number of points.':'The paper isn’t big enough.'];
+  const ord=[0,1,2].sort(()=>Math.random()-.5);await act(async()=>{const i=await ask(`<h2>Why can’t it be done?</h2>`,ord.map(x=>c[x]),true);
+    if(ord[i]===0){win();S.result.h='Exactly right!'}else S.result={ok:false,h:'That’s not the reason.',p:ord[i]===1?`Another half-fold doubles the layers: 2, 4, 8, 16, 32… Is ${o.t*2} ever going to be ${o.tools.length>1?'built from '+o.tools.join('s and ')+'s':'in that list'}?`:'Try breaking the number of layers into primes.'};ticket()})}
+function pickOrder(i){S.lvl=i;S.order=ORDERS[i]||randomOrder();S.hint=0;S.result=null;$('oPairs').checked=false;fresh();dots();ticket();say('')}
+
+/* ───────────── Panels ───────────── */
+function dots(){$('dots').innerHTML='';for(let i=0;i<=ORDERS.length;i++){const b=document.createElement('button');b.textContent=i<ORDERS.length?i+1:'?';b.title=i<ORDERS.length?ORDERS[i].h:'Surprise exercise';b.setAttribute('aria-label',b.title+(S.done[i]?', done':''));b.setAttribute('aria-pressed',i===S.lvl);if(S.done[i])b.className='done';b.onclick=()=>{if(!S.busy)pickOrder(i)};$('dots').append(b)}}
+function hints(o){const L=o.t*2;return[`Each point uses 2 layers. ${o.t} points need ${o.t} × 2 = ${L} layers.`,`${L} = ${factor(L).join(' × ')}.`,possible(o)?`Start in half, then fold ${factor(L).slice(1).map(foldName).join(', then ')}${o.diff?', but in a new order':''}.`:'Do you have a fold for every one of those primes?']}
+function ticket(){const o=S.order,r=S.result,t=$('ticket');
+  t.innerHTML=`<h2>${o.h}</h2><p>${o.p}</p>${hints(o).slice(0,S.hint).map(h=>`<p><b>Hint:</b> ${h}</p>`).join('')}
+  <div class="row"><button id="bHint" ${S.hint>=3?'disabled':''}>Hint</button><button id="bCant">It can’t be done</button><button id="bRead">Read aloud</button></div>
+  ${r?`<div class="res" aria-live="polite"><h3>${r.h}</h3><p>${r.p}</p>${r.ok?`<button class="go" id="bNext">${S.lvl<ORDERS.length-1?'Next exercise':'Surprise exercise'}</button>`:''}</div>`:''}`;
+  $('bHint').onclick=()=>{S.hint++;ticket()};$('bCant').onclick=cant;
+  $('bRead').onclick=()=>{if(!window.speechSynthesis)return;speechSynthesis.cancel();const d=document.createElement('div');d.innerHTML=r?r.h+' '+r.p:o.h+'. '+o.p;speechSynthesis.speak(new SpeechSynthesisUtterance(d.textContent.replace(/×/g,' times ').replace(/⁴/g,' to the fourth').replace(/³/g,' cubed').replace(/²/g,' squared')))};
+  if($('bNext'))$('bNext').onclick=()=>{if(!S.busy)pickOrder(S.lvl<ORDERS.length?S.lvl+1:S.lvl)};
+  if(r)t.querySelector('.res').scrollIntoView({block:'nearest'})}
+function edgeView(){const st=[1];S.folds.forEach(k=>st.push(st[st.length-1]*k));const n=st.length,w=Math.min(64,270/n),H0=100;let s='';
+  st.forEach((L,i)=>{const k=i?S.folds[i-1]:1,per=L/k,gap=k>1?Math.min(5,50/k):0,lh=Math.min(7,(H0-gap*(k-1))/L),tot=lh*L+gap*(k-1);let y=H0-tot;
+    for(let g=0;g<k;g++){for(let j=0;j<per;j++){s+=`<rect x="${i*w+4}" y="${y.toFixed(2)}" width="${w-12}" height="${Math.max(.6,lh*.68).toFixed(2)}" fill="${i?pcol(k):'#f3f8fa'}"/>`;y+=lh}y+=gap}
+    s+=`<text x="${i*w+w/2-2}" y="121" text-anchor="middle" fill="#e6f3f0" font-family="Bricolage Grotesque,sans-serif" font-weight="700" font-size="16">${L}</text>`});
+  $('edge').innerHTML=s;$('edge').setAttribute('aria-label',`Layers after each fold: ${st.join(', ')}`);
+  const L=layers(),known=S.mode==='free'||S.open;
+  $('eq').innerHTML=S.folds.length?`${S.folds.map(p=>`<b style="--c:${pcol(p)}">${p}</b>`).join(' × ')}${S.folds.length>1?' = '+L:''} layers<br>${known?`${L} ÷ 2 = ${pts(L/2)}${S.open?`<span class="soft" style="display:block;font:400 .92rem/1.4 var(--body)">Fancy cuts can add extra little tips. Count how many times the whole pattern repeats.</span>`:''}`:'How many points?'}`:'1 layer'}
+function drawPeek(){const on=S.mode==='free'&&$('oPeek').checked;$('peekBox').hidden=!on;if(on&&S.mask){const c=$('peek').firstElementChild,m=buildMask(S.mask.L,S.cuts,180);drawFlat(c,m)}}
+function refresh(){const L=layers(),lock=S.busy||S.open;
+  for(const b of $('foldBtns').children){const k=+b.dataset.k;b.hidden=S.mode==='orders'&&!S.order.tools.includes(k);b.disabled=lock||S.cuts.length>0;b.title=S.cuts.length?'Undo your cuts to fold again':''}
+  $('unfold').textContent=S.open?'Fold it back up':'Unfold';$('unfold').disabled=S.busy;
+  $('undo').disabled=S.busy||(!S.folds.length);$('fresh').disabled=S.busy;$('auto').disabled=lock||!S.folds.length;
+  for(const b of $('cutTools').children){b.setAttribute('aria-pressed',b.dataset.t===S.tool);b.disabled=lock}
+  $('sizeRow').style.display=S.tool==='snip'||S.tool==='free'?'none':'block';
+  cv.className=!lock&&S.folds.length?'cut':'';
+  $('keep').disabled=$('png').disabled=S.busy||!S.cuts.length||(S.mode==='orders'&&!S.open);$('print').disabled=S.busy||!S.folds.length;
+  edgeView()}
+function shelf(){const s=$('shelf');s.innerHTML='';$('shelfEmpty').hidden=S.shelf.length>0;S.shelf.forEach((f,i)=>{const d=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button'),c=mkCanvas(120,120),L=prod(f.folds);
+    drawFlat(c,buildMask(L,f.cuts,110));b.className='f';b.append(c);b.title=`${pts(L/2)}: ${f.folds.join(' × ')} layers`;b.setAttribute('aria-label','Open '+b.title);b.onclick=()=>{if(S.busy)return;tab('free');load(f.folds,f.cuts,true);say(b.title)};
+    x.className='x';x.textContent='×';x.setAttribute('aria-label','Remove from shelf');x.onclick=()=>{S.shelf.splice(i,1);store.set('shelf',S.shelf);shelf()};d.append(b,x);s.append(d)})}
+$('keep').onclick=()=>{if(S.shelf.length>=24){say('The shelf holds 24. Remove one to make room.');return}S.shelf.push({folds:S.folds.slice(),cuts:S.cuts.map(p=>p.slice())});store.set('shelf',S.shelf);shelf();say('On the shelf.')};
+$('png').onclick=()=>{const c=mkCanvas(2000,2000);drawFlat(c,S.mask,'#ffffff');c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`snowflake-${points()}-points.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)})};
+function guideCanvas(){const c=mkCanvas(1600,1600),g=c.getContext('2d'),m=S.mask,L=m.L;g.fillStyle='#fff';g.fillRect(0,0,1600,1600);g.translate(800,800);g.scale(780,780);
+  secPath(g,m.a,0);g.save();g.beginPath();g.arc(0,0,1,0,TAU);g.clip();secPath(g,m.a,0);g.fillStyle=S.cuts.length?'#b8b8b8':'#ececec';g.fill();g.restore();if(S.cuts.length)drawSecs(g,m,m.c,0,1);
+  for(let i=0;i<L;i++){const s=creaseStep(i);g.strokeStyle=pcolDark(S.folds[s-1]);g.lineWidth=s===1?.007:.004;g.setLineDash(s===1?[]:[.05/s,.02]);g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(i*m.a),Math.sin(i*m.a));g.stroke();
+    g.setLineDash([]);g.save();g.translate(.955*Math.cos(i*m.a),.955*Math.sin(i*m.a));g.scale(1/780,1/780);g.fillStyle='#fff';g.beginPath();g.arc(0,0,15,0,TAU);g.fill();g.fillStyle='#000';g.font='700 22px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s,0,1);g.restore()}
+  g.strokeStyle='#000';g.lineWidth=.004;g.beginPath();g.arc(0,0,1,0,TAU);g.stroke();return c}
+function buildGuide(){const p=$('printSheet');p.innerHTML=`<h2>${points()}-point snowflake: ${S.folds.join(' × ')}${S.folds.length>1?' = '+layers():''} layers</h2>`;p.append(guideCanvas());
+  const o=document.createElement('div');o.innerHTML=`<p>Cut out the circle. Always fold flaps <b>behind</b>, so the gray wedge stays on top.</p><ol>${S.folds.map((k,i)=>`<li>Fold ${foldName(k)} on the lines marked ${i+1}.</li>`).join('')}</ol><p>${S.cuts.length?'Cut away the gray parts through every layer, then unfold.':'Snip any shapes you like through every layer, then unfold.'}</p>`;p.append(o)}
+$('print').onclick=()=>{buildGuide();window.print()};
+
+/* ───────────── Factor trees ───────────── */
+const T={n:6,root:null,sel:null};
+const mk=v=>({v,k:null});
+function leaves(n){return n.k?n.k.flatMap(leaves):[n]}
+function canon(n){if(!n.k)return ''+n.v;const s=n.k.map(canon).sort();return `${n.v}(${s.join(',')})`}
+function setTree(n){T.n=Math.max(1,Math.min(36,n|0||1));$('tn').value=T.n;T.root=mk(T.n*2);T.sel=isPrime(T.n*2)?null:T.root;note();drawTree()}
+function note(){if(leaves(T.root).every(l=>isPrime(l.v))){const L=T.root.v,f=S.found[L]=S.found[L]||[],c=canon(T.root);if(!f.includes(c)){f.push(c);store.set('found',S.found)}}}
+function split(a,b){T.sel.k=[mk(a),mk(b)];T.sel=leaves(T.root).find(l=>!isPrime(l.v))||null;noise(.1,3000,.5);note();drawTree()}
+function drawTree(){const L=T.root.v,svg=$('tree'),lv=leaves(T.root);let x=0,dep=0;
+  (function lay(n,d){dep=Math.max(dep,d);n.d=d;if(n.k){n.k.forEach(c=>lay(c,d+1));n.x=(n.k[0].x+n.k[1].x)/2}else n.x=x++})(T.root,0);
+  const gx=92,gy=86,w=Math.max(4,lv.length)*gx,off=(w-(lv.length-1)*gx)/2,h=Math.max(4,dep+1)*gy;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  let e='',ns='';(function go(n){const X=off+n.x*gx,Y=gy/2+n.d*gy,pr=isPrime(n.v);if(n.k)n.k.forEach(c=>{e+=`<line x1="${X}" y1="${Y}" x2="${off+c.x*gx}" y2="${gy/2+c.d*gy}" stroke="#7fb5ab" stroke-width="3"/>`;go(c)});
+    const open=!pr&&!n.k;n.id=ns.length;ns+=`<g class="${pr?'':'n'}" ${pr?'':`tabindex="0" role="button" aria-label="${n.k?'Undo the split of':'Split'} ${n.v}"`} data-id="${n.id}"><circle cx="${X}" cy="${Y}" r="28" fill="${pr?pcol(n.v):open?'#f3f8fa':'#0f4540'}" stroke="${n===T.sel?'#ff8a3d':open?'#f3f8fa':pr?pcol(n.v):'#7fb5ab'}" stroke-width="4"/><text x="${X}" y="${Y}" font-size="24" fill="${pr||open?'#0b2a2a':'#e6f3f0'}">${n.v}</text></g>`})(T.root);
+  svg.innerHTML=e+ns;const all=[];(function c(n){all.push(n);n.k&&n.k.forEach(c)})(T.root);
+  svg.querySelectorAll('g.n').forEach(g=>{const n=all.find(a=>a.id==g.dataset.id),f=()=>{n.k=null;T.sel=n;drawTree()};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f()}}});
+  $('tLayers').textContent=`× 2 = ${L} layers`;
+  const sr=$('splitRow');sr.innerHTML='';if(T.sel){sr.append(`Split ${T.sel.v} into`);pairs(T.sel.v).forEach(([a,b])=>{const z=document.createElement('button');z.className='go';z.textContent=`${a} × ${b}`;z.onclick=()=>split(a,b);sr.append(z)})}
+  const fin=lv.every(l=>isPrime(l.v)),ms=lv.map(l=>l.v).sort((a,b)=>a-b),fd=S.found[L]||[],tot=treeCount(L);
+  $('tHead').innerHTML=fin?`${L} = ${pfHTML(ms)}`:`Break ${L} into primes`;
+  $('tText').textContent=fin?(ms.length===1?`${L} is already prime, so one fold does it.`:tot>1?'Every branch ends in a prime. Click any number in the tree to split it a different way. Do the primes at the bottom ever change?':'Every branch ends in a prime, and this is the only tree there is.'):'Pick a way to split each white number. Keep going until every branch ends in a colored prime.';
+  $('tFound').innerHTML=`<p>${fd.length} of ${tot}${fd.length===tot&&tot>1?`. You found them all, and every one ends in ${powText(L)}.`:''}</p>`;
+  const to=$('tOrders');to.innerHTML='';if(fin){const os=orders(ms),yes=os.filter(o=>o[0]===2),no=os.filter(o=>o[0]!==2);
+    to.innerHTML=`<h3>Ways to fold it</h3><p class="soft">Pick one to fold it in the Workshop.</p><div class="chips"></div>${no.length?`<p class="soft" style="margin-top:10px">These multiply to ${L} too, but paper can’t start with an odd fold:</p><div class="chips">${no.map(o=>`<span class="no">${o.join(' × ')}</span>`).join('')}</div>`:''}`;
+    yes.forEach(o=>{const b=document.createElement('button');b.innerHTML=pfHTML(o);b.setAttribute('aria-label','Fold '+o.join(' times '));b.onclick=()=>{if(S.busy)return;tab('free');loadFolding(o)};to.querySelector('.chips').append(b)})}}
+$('tn').onchange=()=>setTree(+$('tn').value);$('tMinus').onclick=()=>setTree(T.n-1);$('tPlus').onclick=()=>setTree(T.n+1);$('tReset').onclick=()=>setTree(T.n);
+
+/* ───────────── Blizzard table ───────────── */
+const G={seed:20261208,hide:false,filter:'all',built:0};
+function drawGrid(){const g=$('grid');g.innerHTML='';for(let n=1;n<=36;n++){const b=document.createElement('button'),c=mkCanvas(220,220),{cuts,m}=goodDesign(G.seed,n*2,200),f=n===1?[]:factor(n);drawFlat(c,m);
+    const t=document.createElement('span'),s=document.createElement('strong');s.textContent=n;let shown=!G.hide;const set=()=>{t.innerHTML=shown?(n===1?'no primes':powText(n)+(f.length===1?', prime':'')):'?';
+      const sl=f.map((p,i)=>`${pcol(p)} ${i*100/f.length}% ${(i+1)*100/f.length}%`);b.style.borderImage=shown&&f.length?`linear-gradient(90deg,${sl.join(',')}) 8`:'none';b.style.borderStyle='solid';b.style.borderWidth='0 0 8px';b.style.borderColor='transparent'};set();
+    b.append(c,s,t);b.title=`${pts(n)}, ${n*2} layers`;const F=G.filter;if(F!=='all'&&!(F==='primes'?isPrime(n):n%+F===0))b.className='dim';
+    b.onclick=()=>{if(!shown){shown=true;set();return}if(S.busy)return;tab('free');load([2,...f],cuts,true);say(`${pts(n)} from ${[2,...f].join(' × ')}${f.length?' = '+n*2:''} layers.`)};g.append(b)}G.built=1}
+[['all','Everything'],['primes','Primes'],['2','Has a 2'],['3','Has a 3'],['5','Has a 5'],['7','Has a 7']].forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',k==='all');b.onclick=()=>{G.filter=k;[...$('gFilter').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawGrid()};$('gFilter').append(b)});
+$('gShuffle').onclick=()=>{G.seed=Math.random()*1e9|0;drawGrid()};
+$('gHide').onclick=()=>{G.hide=!G.hide;$('gHide').setAttribute('aria-pressed',G.hide);drawGrid()};
+
+/* ───────────── Wiring ───────────── */
+PRIMES.filter(p=>p<=13).concat(PRIMES.filter(p=>p>13)).forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.setProperty('--c',pcol(k));b.innerHTML=`${foldName(k).replace('in ','')[0].toUpperCase()+foldName(k).replace('in ','').slice(1)}<small>× ${k}</small>`;b.setAttribute('aria-label',`Fold ${foldName(k)}`);b.onclick=()=>doFold(k);$('foldBtns').append(b)});
+for(const b of $('cutTools').children)b.onclick=()=>{S.tool=b.dataset.t;refresh()};
+$('auto').onclick=autoCut;$('undo').onclick=undo;$('fresh').onclick=()=>{fresh();if(S.mode==='orders')ticket()};$('unfold').onclick=unfold;
+['oCount','oPairs','oCrease'].forEach(i=>$(i).onchange=render);$('oPeek').onchange=drawPeek;
+const mute=()=>{$('mute').setAttribute('aria-pressed',S.muted)};$('mute').onclick=()=>{S.muted=!S.muted;store.set('muted',S.muted);mute()};mute();
+cv.onpointerdown=e=>{if(S.busy||S.open)return;if(!S.folds.length){say('Fold the paper first.');return}cv.setPointerCapture(e.pointerId);S.drag={path:[toPaper(e)]};render()};
+cv.onpointermove=e=>{if(!S.drag)return;const p=toPaper(e),l=S.drag.path[S.drag.path.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.006)S.drag.path.push(p);render()};
+cv.onpointerup=()=>{const d=S.drag;S.drag=null;if(!d)return;const a=S.mask.a,e=d.path[d.path.length-1];let p=S.tool==='snip'?snipPoly(d.path[0],e):S.tool==='free'?scissorPoly(d.path,a):punchPoly(S.tool,e,punchSize(),a);
+  if(p)addCut([p]);else say('Press and drag to cut.');render()};
+cv.onpointercancel=()=>{S.drag=null;render()};
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='z'||e.metaKey&&e.key==='z'){if(!$('bench').hidden){e.preventDefault();undo()}return}if(e.ctrlKey||e.metaKey||e.altKey||/INPUT/.test(e.target.tagName)||$('bench').hidden||!$('ask').hidden)return;
+  if('2357'.includes(e.key))doFold(+e.key);else if(e.key==='u')unfold();else if(e.key==='z')undo()});
+function tab(t){if(S.busy)return;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+  const bench=t==='orders'||t==='free';$('bench').hidden=!bench;$('treePage').hidden=t!=='tree';$('tablePage').hidden=t!=='table';
+  if(bench){const ch=S.mode!==t;S.mode=t;$('orderBox').hidden=t!=='orders';$('predChk').hidden=$('peekChk').hidden=t==='orders';if(ch){fresh();if(t==='orders')ticket()}drawPeek();refresh();size()}
+  if(t==='tree'){if(!T.root)setTree(6)}if(t==='table'&&!G.built)drawGrid()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+remask();shelf();const first=ORDERS.findIndex((_,i)=>!S.done[i]);pickOrder(first<0?ORDERS.length:first);tab('table');
+if(document.fonts)document.fonts.ready.then(render);
+</script>
+</body>
+</html>
