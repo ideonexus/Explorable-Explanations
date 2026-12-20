@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Lab — Loops, Cycles &amp; the Collatz Conjecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06080e;--panel:#0d1220;--panel2:#131a2c;--line:#222d47;--text:#e1e8f7;--dim:#8793af;
+  --accent:#5ef0ff;--accent2:#ff5ec4;--gold:#ffd166;--good:#7cff8a;--bad:#ff5e6c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif}
+body{background:radial-gradient(ellipse at 20% -10%,#14204a 0%,transparent 55%),radial-gradient(ellipse at 100% 0%,#3a0f3c 0%,transparent 45%),var(--bg);min-height:100vh}
+.wrap{max-width:1200px;margin:0 auto;padding:18px 18px 60px}
+header{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(28px,5vw,46px);margin:0;letter-spacing:2px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px #5ef0ff55)}
+header p{margin:0 0 6px;color:var(--dim);max-width:640px;line-height:1.4}
+h2,h3{font-family:'Orbitron',sans-serif;letter-spacing:1px}
+h3{font-size:14px;color:var(--accent);margin:14px 0 8px;font-weight:700}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:0 8px 30px #0006}
+.rules{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-family:'Space Mono',monospace;font-size:13px;background:#0a0f1b;border:1px solid var(--line);color:var(--text);padding:8px 12px;border-radius:999px;cursor:pointer;transition:.15s}
+.pill:hover{border-color:var(--accent)}
+.pill.on{background:linear-gradient(90deg,#0f3a46,#3d1240);border-color:var(--accent);box-shadow:0 0 12px #5ef0ff44}
+.pill small{color:var(--dim);margin-left:6px}
+.ruleinfo{display:grid;grid-template-columns:1fr;gap:6px;margin-top:12px}
+.formula{font-family:'Space Mono',monospace;color:var(--gold);font-size:15px}
+.blurb{color:#c4cde2;line-height:1.5;font-size:14.5px}
+.custom{display:none;gap:16px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.custom.show{display:flex}
+.custom .big{font-family:'Space Mono',monospace;font-size:18px;color:var(--gold)}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:16px;border-bottom:1px solid var(--line)}
+nav.tabs button{font-family:'Orbitron',sans-serif;font-size:12.5px;letter-spacing:1px;background:none;border:none;color:var(--dim);padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent}
+nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);text-shadow:0 0 10px #5ef0ff88}
+.tab{display:none}.tab.on{display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+label{font-size:13px;color:var(--dim);display:inline-flex;gap:6px;align-items:center}
+input[type=number],input[type=text]{font-family:'Space Mono',monospace;background:#070b14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:130px;font-size:14px}
+input[type=range]{accent-color:var(--accent)}
+.btn{font-family:'Space Mono',monospace;font-size:13px;background:#0b1120;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:linear-gradient(90deg,#0d4b57,#4b1450);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.stat{background:#090e1a;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-family:'Orbitron',sans-serif;font-size:18px;color:var(--accent)}
+.stat span{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+.canvas-wrap{position:relative}
+canvas{display:block;width:100%;background:#05070d;border:1px solid var(--line);border-radius:10px}
+#tr-canvas{height:340px}#bs-mosaic{height:360px}#bs-scatter{height:260px}#co-canvas{height:560px}#my-canvas{height:200px}
+.tip{position:absolute;pointer-events:none;background:#000d;border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font-family:'Space Mono',monospace;font-size:12px;display:none;white-space:nowrap;z-index:5}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px;max-height:220px;overflow:auto;padding:2px}
+.chip{font-family:'Space Mono',monospace;font-size:12px;padding:3px 7px;border-radius:6px;background:#0b1222;border:1px solid var(--line)}
+.chip.loop{border-color:var(--accent2);color:#ffc2ea;box-shadow:inset 0 0 8px #ff5ec433}
+.chip.entry{outline:2px solid var(--gold)}
+.chip.esc{border-color:var(--bad);color:var(--bad)}
+.arrow{color:#3a4566;font-size:11px;align-self:center}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+.legend{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto}
+.lg{display:grid;grid-template-columns:16px 1fr auto;gap:8px;align-items:center;background:#090e1a;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px}
+.lg .sw{width:14px;height:14px;border-radius:4px}
+.lg code{font-family:'Space Mono',monospace;font-size:11.5px;color:#cfd8ee;word-break:break-word}
+.lg .ct{font-family:'Space Mono',monospace;color:var(--dim);font-size:11.5px;text-align:right}
+.note{font-size:13px;color:var(--dim);line-height:1.5}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:#0a1020;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.card.solved{border-color:var(--good);box-shadow:0 0 16px #7cff8a22}
+.card h4{margin:0;font-family:'Orbitron',sans-serif;font-size:13.5px;letter-spacing:1px;display:flex;justify-content:space-between;gap:8px}
+.card .tag{font-family:'Space Mono',monospace;font-size:11px;color:var(--gold)}
+.card p{margin:0;font-size:13.5px;line-height:1.45;color:#c4cde2}
+.card .fb{font-family:'Space Mono',monospace;font-size:12px;min-height:16px}
+.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}
+.progress{font-family:'Orbitron',sans-serif;color:var(--gold);font-size:14px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px}
+.choice{font-family:'Space Mono',monospace;font-size:13.5px;text-align:left;background:#0b1222;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.choice:hover{border-color:var(--accent)}
+.choice.right{border-color:var(--good);background:#0f2a18}.choice.wrong{border-color:var(--bad);background:#2a0f14}
+details.intro summary{cursor:pointer;font-family:'Orbitron',sans-serif;font-size:13px;color:var(--accent);letter-spacing:1px}
+details.intro p{color:#c4cde2;line-height:1.55;font-size:14.5px}
+.kbd{font-family:'Space Mono',monospace;background:#0a0f1b;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>ORBIT LAB</h1>
+  <p>Pick a rule. Feed it a number. Feed it the answer. Again. And again. Where does it end up? Every rule here is a tiny machine that sends numbers on a journey — and most journeys end in a <b style="color:var(--accent2)">loop</b>.</p>
+</header>
+
+<div class="panel">
+  <details class="intro">
+    <summary>WHAT'S AN ORBIT?</summary>
+    <p>Take a rule like <span class="kbd">if even, halve it; if odd, triple it and add one</span>. Start at 6: 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1 → 4 → 2 → 1 … The list of numbers you visit is the number's <b>orbit</b>. Once you revisit a number you're trapped in a <b>loop</b> (a <i>cycle</i>) forever, because the rule always does the same thing to the same number.</p>
+    <p>For a rule like this there are only three possible fates: fall into a loop, grow forever (<b>escape</b>), or wander forever without repeating. The <b>Collatz conjecture</b> says every positive whole number falls into 1 → 4 → 2 → 1. Computers have checked it for every number into the hundreds of quintillions, but nobody has proven it. Change the rule just a little and the picture changes completely — that's what this lab is for.</p>
+  </details>
+</div>
+
+<div class="panel">
+  <div class="rules" id="rules"></div>
+  <div class="custom" id="custom">
+    <span class="big" id="cu-label">odd → 3n + 1</span>
+    <label>a <input type="range" id="cu-a" min="1" max="9" step="2" value="3"><b id="cu-av">3</b></label>
+    <label>b <input type="range" id="cu-b" min="-9" max="9" step="2" value="1"><b id="cu-bv">1</b></label>
+    <span class="note">Presets:</span>
+    <button class="btn" data-ab="3,1">3n+1</button>
+    <button class="btn" data-ab="3,-1">3n−1</button>
+    <button class="btn" data-ab="5,1">5n+1</button>
+    <button class="btn" data-ab="3,5">3n+5</button>
+    <button class="btn" data-ab="1,1">n+1</button>
+    <button class="btn" data-ab="7,1">7n+1</button>
+  </div>
+  <div class="ruleinfo">
+    <div class="formula" id="ri-formula"></div>
+    <div class="blurb" id="ri-blurb"></div>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="trace" class="on">PATH TRACER</button>
+  <button data-tab="basins">BASIN MAP</button>
+  <button data-tab="coral">CORAL</button>
+  <button data-tab="hunt">LOOP HUNTER</button>
+  <button data-tab="mystery">MYSTERY ORBIT</button>
+</nav>
+
+<!-- PATH TRACER -->
+<section class="tab on panel" id="tab-trace">
+  <div class="row">
+    <label>Start <input type="number" id="tr-n" value="27"></label>
+    <button class="btn primary" id="tr-go">TRACE ▶</button>
+    <button class="btn" id="tr-prev">◀ n−1</button>
+    <button class="btn" id="tr-next">n+1 ▶</button>
+    <button class="btn" id="tr-rand">🎲 Random</button>
+    <label><input type="checkbox" id="tr-log"> Log scale</label>
+    <label>Speed <input type="range" id="tr-speed" min="1" max="80" value="14"></label>
+  </div>
+  <div class="note" id="tr-msg"></div>
+  <div class="stats" id="tr-stats"></div>
+  <div class="canvas-wrap"><canvas id="tr-canvas"></canvas><div class="tip" id="tr-tip"></div></div>
+  <div class="chips" id="tr-chips"></div>
+  <p class="note">Pink chips are the loop. The gold-ringed chip is where the number first enters it. Hover the chart to read values.</p>
+</section>
+
+<!-- BASINS -->
+<section class="tab panel" id="tab-basins">
+  <div class="row">
+    <label>Scan 1 to <input type="range" id="bs-n" min="10" max="5000" step="10" value="1000"><b id="bs-nv">1000</b></label>
+    <label id="bs-signwrap"><input type="checkbox" id="bs-neg"> Negative numbers instead</label>
+    <button class="btn primary" id="bs-go">SCAN</button>
+    <span class="note" id="bs-msg"></span>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>BASIN MOSAIC</h3>
+      <div class="canvas-wrap"><canvas id="bs-mosaic"></canvas><div class="tip" id="bs-tip"></div></div>
+      <p class="note">Each square is a starting number, read left to right like a page. Its color says which loop it ends up in. Click a square to trace it.</p>
+    </div>
+    <div>
+      <h3>LOOPS FOUND</h3>
+      <div class="legend" id="bs-legend"></div>
+    </div>
+  </div>
+  <h3>STEPS UNTIL REACHING THE LOOP</h3>
+  <div class="canvas-wrap"><canvas id="bs-scatter"></canvas><div class="tip" id="bs-tip2"></div></div>
+  <p class="note" id="bs-records"></p>
+</section>
+
+<!-- CORAL -->
+<section class="tab panel" id="tab-coral">
+  <div id="co-controls">
+    <div class="row">
+      <label>Numbers <input type="range" id="co-n" min="50" max="6000" step="50" value="2500"><b id="co-nv">2500</b></label>
+      <label>Even turn <input type="range" id="co-e" min="0" max="30" step="0.5" value="8"><b id="co-ev">8°</b></label>
+      <label>Odd turn <input type="range" id="co-o" min="0" max="40" step="0.5" value="16"><b id="co-ov">16°</b></label>
+      <label>Color <select id="co-color" class="btn"><option value="depth">by distance</option><option value="loop">by loop</option><option value="start">by start number</option></select></label>
+      <label><input type="checkbox" id="co-glow" checked> Glow</label>
+      <button class="btn" id="co-png">Save PNG</button>
+    </div>
+    <p class="note">Every number's path is drawn backwards, starting from its loop. Each step bends a little left after an even number and a little right after an odd one. Paths that share a tail grow on the same branch, so the whole rule turns into a single plant.</p>
+  </div>
+  <p class="note" id="co-msg"></p>
+  <canvas id="co-canvas"></canvas>
+</section>
+
+<!-- HUNT -->
+<section class="tab panel" id="tab-hunt">
+  <div class="row" style="justify-content:space-between">
+    <span class="progress" id="hu-progress"></span>
+    <button class="btn" id="hu-reset">Reset progress</button>
+  </div>
+  <p class="note">Each challenge is checked by actually running the rule on your answer. Use "Open in lab" to explore with the right rule loaded.</p>
+  <div class="cards" id="hu-cards"></div>
+</section>
+
+<!-- MYSTERY -->
+<section class="tab panel" id="tab-mystery">
+  <div class="row" style="justify-content:space-between">
+    <span class="progress" id="my-score"></span>
+    <button class="btn primary" id="my-new">NEW MYSTERY</button>
+  </div>
+  <p class="note">Here is the start of an orbit. Which rule made it?</p>
+  <div class="chips" id="my-chips"></div>
+  <canvas id="my-canvas" style="margin-top:10px"></canvas>
+  <div class="choices" id="my-choices"></div>
+  <p class="note" id="my-explain"></p>
+</section>
+</div>
+
+<script>
+// ============================ CORE-START ============================
+function digits(n){ n=Math.abs(n); if(n===0) return [0]; const d=[]; while(n>0){ d.push(n%10); n=Math.floor(n/10);} return d; }
+function sumPowDigits(n,p){ let s=0; for(const d of digits(n)) s+=d**p; return s; }
+function kaprekar(n,w){
+  const s=String(Math.abs(n)).padStart(w,'0').slice(-w).split('').sort();
+  const asc=+s.join(''), desc=+s.slice().reverse().join('');
+  return desc-asc;
+}
+function aliquot(n){
+  if(n<=1) return 0;
+  let s=1; const r=Math.floor(Math.sqrt(n));
+  for(let i=2;i<=r;i++){ if(n%i===0){ s+=i; const j=n/i; if(j!==i) s+=j; } }
+  return s;
+}
+const linear=(a,b)=>n=>(n%2===0 ? n/2 : a*n+b);
+
+// Run a rule from n until it repeats, escapes past cap, or runs out of steps.
+function orbit(rule,n){
+  const f=rule.f, cap=rule.cap||1e14, maxSteps=rule.maxSteps||5000;
+  const path=[n]; const seen=new Map([[n,0]]); let x=n;
+  for(let i=1;i<=maxSteps;i++){
+    x=f(x);
+    if(!Number.isFinite(x)||Math.abs(x)>cap){ path.push(x); return {path,fate:'escape'}; }
+    if(seen.has(x)){ const s=seen.get(x); return {path,fate:'loop',loopStart:s,cycle:path.slice(s)}; }
+    seen.set(x,i); path.push(x);
+  }
+  return {path,fate:'timeout'};
+}
+function anchorOf(cycle){
+  let best=cycle[0];
+  for(const v of cycle){ if(Math.abs(v)<Math.abs(best)||(Math.abs(v)===Math.abs(best)&&v<best)) best=v; }
+  return best;
+}
+function canonical(cycle){ const a=anchorOf(cycle); const i=cycle.indexOf(a); return cycle.slice(i).concat(cycle.slice(0,i)); }
+function analyze(rule,n){
+  const o=orbit(rule,n);
+  o.peak=o.path.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,o.path[0]);
+  if(o.fate==='loop'){
+    o.anchor=anchorOf(o.cycle);
+    o.steps=o.path.indexOf(o.anchor);
+    o.canon=canonical(o.cycle);
+    o.key=o.canon.join(',');
+    o.tail=o.loopStart;
+  } else { o.steps=o.path.length-1; o.key=o.fate; }
+  return o;
+}
+function scanBasins(rule,N,neg){
+  const res=[]; const groups=new Map();
+  for(let i=1;i<=N;i++){
+    const n=neg?-i:i;
+    if(rule.min!==undefined&&n<rule.min) continue;
+    if(rule.max!==undefined&&n>rule.max) continue;
+    const o=analyze(rule,n);
+    const item={n,key:o.key,steps:o.steps,fate:o.fate,peak:o.peak};
+    res.push(item);
+    if(!groups.has(o.key)) groups.set(o.key,{key:o.key,fate:o.fate,canon:o.canon,count:0,first:n,members:[]});
+    const g=groups.get(o.key); g.count++;
+  }
+  return {items:res,groups:[...groups.values()]};
+}
+// =========================== CORE-END ===============================
+
+const fmtNum=n=>{ if(!Number.isFinite(n)) return '∞'; if(Math.abs(n)>=1e13) return n.toExponential(2); return n.toLocaleString('en-US'); };
+
+const state={rule:'collatz',a:3,b:1,tab:'trace'};
+try{ const s=JSON.parse(localStorage.getItem('orbitlab.state')||'{}'); Object.assign(state,s); }catch(e){}
+function save(){ try{ localStorage.setItem('orbitlab.state',JSON.stringify({rule:state.rule,a:state.a,b:state.b})); }catch(e){} }
+
+const RULES={
+  collatz:{name:'Collatz',tag:'3n+1',parity:true,neg:true,start:27,cap:1e14,maxSteps:5000,
+    formula:()=>'n even → n ÷ 2     n odd → 3n + 1',
+    blurb:()=>`The famous one. Every positive number anyone has tested falls into <b>1 → 4 → 2</b>, but nobody can prove they all do. Try <b>27</b> — it climbs to 9,232 before coming down after 111 steps. Then try <b>negative</b> numbers: three different loops show up.`},
+  custom:{name:'Build-a-Rule',tag:'a·n+b',parity:true,neg:true,start:7,cap:1e14,maxSteps:5000,
+    formula:()=>`n even → n ÷ 2     n odd → ${lin(state.a,state.b)}`,
+    blurb:()=>customBlurb()},
+  happy:{name:'Happy Numbers',tag:'Σ digit²',start:7,min:1,cap:1e14,maxSteps:2000,
+    formula:()=>'n → sum of the squares of its digits     (e.g. 49 → 16 + 81 = 97)',
+    blurb:()=>`Every number either reaches <b>1</b> and stays there (a <i>happy</i> number) or gets stuck in the same eight-step loop <b>4 → 16 → 37 → 58 → 89 → 145 → 42 → 20</b>. There's no third option — and that one <i>can</i> be proven, because big numbers always shrink.`},
+  cubes:{name:'Digit Cubes',tag:'Σ digit³',start:136,min:1,cap:1e14,maxSteps:2000,
+    formula:()=>'n → sum of the cubes of its digits     (e.g. 153 → 1 + 125 + 27 = 153)',
+    blurb:()=>`Some numbers are their own destination: <b>153, 370, 371, 407</b> (and 1) map to themselves. Others bounce in small loops like <b>136 ↔ 244</b>, <b>919 ↔ 1459</b>, <b>55 → 250 → 133</b>, <b>160 → 217 → 352</b>.`},
+  kap4:{name:'Kaprekar 4-digit',tag:'6174',start:3524,min:0,max:9999,cap:1e14,maxSteps:100,fmt:n=>String(n).padStart(4,'0'),
+    formula:()=>'n → (digits sorted big→small) − (digits sorted small→big), keeping 4 digits',
+    blurb:()=>`Pick any four-digit number whose digits aren't all the same. Within <b>7 steps</b> you'll reach <b>6174</b>, which maps to itself: 7641 − 1467 = 6174. Numbers like 1111 collapse to 0 instead.`},
+  kap3:{name:'Kaprekar 3-digit',tag:'495',start:352,min:0,max:999,cap:1e14,maxSteps:100,fmt:n=>String(n).padStart(3,'0'),
+    formula:()=>'n → (digits big→small) − (digits small→big), keeping 3 digits',
+    blurb:()=>`The three-digit version always lands on <b>495</b> (954 − 459 = 495), unless all three digits match.`},
+  aliquot:{name:'Divisor Chains',tag:'aliquot',start:220,min:1,max:1e8,cap:1e9,maxSteps:400,
+    formula:()=>'n → sum of n\'s proper divisors     (e.g. 12 → 1+2+3+4+6 = 16)',
+    blurb:()=>`Primes fall to 1 then 0. <b>Perfect numbers</b> (6, 28, 496) map to themselves. <b>Amicable pairs</b> like 220 ↔ 284 swap forever. <b>Sociable</b> numbers make longer loops: 12496 has a 5-step loop, 14316 a 28-step one. Nobody knows what happens to <b>276</b> — it grows past this lab's limit of 1,000,000,000 (marked "escaped").`},
+};
+function lin(a,b){ const A=a===1?'n':a+'n'; return b===0?A:(b>0?`${A} + ${b}`:`${A} − ${-b}`); }
+function customBlurb(){
+  const k=state.a+','+state.b;
+  const m={
+    '3,1':'This is Collatz itself. Slide <b>b</b> to −1 to see the loops multiply.',
+    '3,-1':'<b>3n − 1</b> has three loops: <b>1 → 2</b>, <b>5 → 14 → 7 → 20 → 10</b>, and an 18-step loop through <b>17</b>. It\'s Collatz in a mirror: 3n−1 on positive numbers behaves exactly like 3n+1 on negative ones.',
+    '5,1':'<b>5n + 1</b> has a few loops (through 1, 13, and 17), but many numbers — starting with <b>7</b> — seem to grow forever. Nobody has proven they really escape.',
+    '3,5':'<b>3n + 5</b> is a zoo of loops. Multiples of 5 just copy Collatz (scaled by 5), but others fall into loops through 19, 23, 187 and 347.',
+    '1,1':'<b>n + 1</b> is the easy case: odd numbers step to an even, evens halve, and everything ends at <b>1 → 2</b>. Try to prove it!',
+    '7,1':'<b>7n + 1</b>: multiplying by 7 is too strong for halving to keep up with. Almost everything escapes.'};
+  return m[k]||`Experiment! When <b>a = 3</b>, halving and tripling are roughly balanced, which is what makes Collatz so hard. Bigger <b>a</b> usually means escape. The Basin Map will hunt for every loop under your rule.`;
+}
+function getRule(key=state.rule){
+  const r=Object.assign({key},RULES[key]);
+  if(key==='collatz') r.f=linear(3,1);
+  else if(key==='custom') r.f=linear(state.a,state.b);
+  else if(key==='happy') r.f=n=>sumPowDigits(n,2);
+  else if(key==='cubes') r.f=n=>sumPowDigits(n,3);
+  else if(key==='kap4') r.f=n=>kaprekar(n,4);
+  else if(key==='kap3') r.f=n=>kaprekar(n,3);
+  else if(key==='aliquot') r.f=aliquot;
+  r.fmt=r.fmt||fmtNum;
+  return r;
+}
+
+const PALETTE=['#5ef0ff','#ff5ec4','#ffd166','#7cff8a','#b18cff','#ff8f5e','#5e9bff','#ff5e6c','#e7ff5e','#5effc9','#ffa8e0','#9fb4ff'];
+const $=id=>document.getElementById(id);
+
+function setupCanvas(c){
+  const dpr=window.devicePixelRatio||1; const r=c.getBoundingClientRect();
+  const w=Math.max(50,r.width), h=Math.max(50,r.height);
+  c.width=Math.round(w*dpr); c.height=Math.round(h*dpr);
+  const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+function cycleText(canon,fmt,max=8){
+  if(!canon) return '';
+  const s=canon.map(fmt);
+  if(s.length<=max) return s.join(' → ')+(s.length>1?' → …':' (fixed point)');
+  return s.slice(0,6).join(' → ')+` → … (${s.length} steps)`;
+}
+
+// ============================ RULE BAR ============================
+function renderRules(){
+  const box=$('rules'); box.innerHTML='';
+  for(const [k,r] of Object.entries(RULES)){
+    const b=document.createElement('button'); b.className='pill'+(k===state.rule?' on':'');
+    b.innerHTML=`${r.name}<small>${r.tag}</small>`;
+    b.onclick=()=>{ state.rule=k; save(); onRuleChange(true); };
+    box.appendChild(b);
+  }
+  $('custom').classList.toggle('show',state.rule==='custom');
+  $('cu-a').value=state.a; $('cu-b').value=state.b; $('cu-av').textContent=state.a; $('cu-bv').textContent=state.b;
+  $('cu-label').textContent='odd → '+lin(state.a,state.b);
+  const r=getRule(); $('ri-formula').textContent=r.formula(); $('ri-blurb').innerHTML=r.blurb();
+}
+function onRuleChange(resetStart){
+  renderRules();
+  const r=getRule();
+  if(resetStart) $('tr-n').value=r.start;
+  const nmax=r.key==='kap3'?999:r.key==='kap4'?9999:r.key==='aliquot'?1500:5000;
+  const bs=$('bs-n'); bs.max=nmax; if(+bs.value>nmax) bs.value=nmax; $('bs-nv').textContent=bs.value;
+  $('bs-signwrap').style.display=r.neg?'':'none'; if(!r.neg) $('bs-neg').checked=false;
+  basinCache=null;
+  renderTab();
+}
+$('cu-a').oninput=e=>{ state.a=+e.target.value; save(); onRuleChange(false); };
+$('cu-b').oninput=e=>{ state.b=+e.target.value; save(); onRuleChange(false); };
+document.querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{ const [a,bb]=b.dataset.ab.split(',').map(Number); state.a=a; state.b=bb; save(); onRuleChange(false); });
+
+// ============================ TABS ============================
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; renderTab(); });
+function renderTab(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===state.tab));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+state.tab));
+  if(state.tab==='trace') trace();
+  else if(state.tab==='basins') scheduleScan();
+  else if(state.tab==='coral') scheduleCoral();
+  else if(state.tab==='hunt') renderHunt();
+  else if(state.tab==='mystery'){ if(!mystery) newMystery(); else drawMystery(); }
+}
+
+// ============================ PATH TRACER ============================
+let tr={o:null,progress:0,raf:0,rule:null};
+function trace(){
+  const r=getRule(); let n=Math.round(+$('tr-n').value);
+  if(!Number.isFinite(n)) n=r.start;
+  let msg='';
+  if(!r.neg&&n<(r.min??1)){ n=r.min??1; msg=`This rule works on numbers ≥ ${n}.`; }
+  if(r.max!==undefined&&n>r.max){ n=r.max; msg=`This rule works on numbers up to ${fmtNum(r.max)}.`; }
+  if(Math.abs(n)>1e12){ n=Math.sign(n)*1e12; msg='Capped at a trillion to keep the arithmetic exact.'; }
+  $('tr-n').value=n; $('tr-msg').textContent=msg;
+  const o=analyze(r,n); tr.o=o; tr.rule=r; tr.progress=0;
+  const fmt=r.fmt;
+  const stats=[];
+  if(o.fate==='loop'){
+    stats.push([o.steps,`steps to reach ${fmt(o.anchor)}`]);
+    stats.push([fmt(o.peak),'highest point']);
+    stats.push([o.tail,'steps before the loop']);
+    stats.push([o.cycle.length,'loop length']);
+    stats.push([o.cycle.length===1?'fixed point':'loop','fate']);
+  } else if(o.fate==='escape'){
+    stats.push([o.steps,'steps taken']);
+    stats.push([fmt(o.path[o.path.length-2]),'last value inside limit']);
+    stats.push(['escaped','fate (passed the limit)']);
+  } else {
+    stats.push([o.steps,'steps']); stats.push(['undecided','fate (step limit)']);
+  }
+  $('tr-stats').innerHTML=stats.map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  // chips
+  const box=$('tr-chips'); const parts=[];
+  const lim=Math.min(o.path.length,600);
+  for(let i=0;i<lim;i++){
+    const v=o.path[i]; let cls='chip';
+    if(o.fate==='loop'&&i>=o.loopStart){ cls+=' loop'; if(i===o.loopStart) cls+=' entry'; }
+    if(o.fate==='escape'&&i===o.path.length-1) cls+=' esc';
+    parts.push(`<span class="${cls}" title="step ${i}">${fmt(v)}</span>`);
+    if(i<lim-1) parts.push('<span class="arrow">→</span>');
+  }
+  if(o.fate==='loop') parts.push(`<span class="arrow">↺</span><span class="chip loop">${fmt(o.path[o.loopStart])}</span>`);
+  if(o.path.length>lim) parts.push(`<span class="note">… ${o.path.length-lim} more</span>`);
+  box.innerHTML=parts.join('');
+  cancelAnimationFrame(tr.raf); animTrace();
+}
+function animTrace(){
+  const total=tr.o.path.length; const sp=+$('tr-speed').value;
+  tr.progress=Math.min(total,tr.progress+sp/10*Math.max(1,total/120));
+  drawTrace();
+  if(tr.progress<total) tr.raf=requestAnimationFrame(animTrace);
+}
+function yMap(v,log){ return log?Math.sign(v)*Math.log10(Math.abs(v)+1):v; }
+function drawTrace(hover){
+  const c=$('tr-canvas'); const {ctx,w,h}=setupCanvas(c); const o=tr.o; if(!o) return;
+  const log=$('tr-log').checked; const P=o.path; const n=P.length;
+  const vals=P.map(v=>yMap(Number.isFinite(v)?v:1e15,log));
+  let lo=Math.min(0,...vals), hi=Math.max(...vals); if(hi===lo) hi=lo+1;
+  const L=56,R=14,T=14,B=26;
+  const X=i=>L+(n<=1?0:(i/(n-1))*(w-L-R)), Y=v=>T+(1-(v-lo)/(hi-lo))*(h-T-B);
+  ctx.clearRect(0,0,w,h);
+  // grid
+  ctx.strokeStyle='#18213a'; ctx.lineWidth=1; ctx.font='10px Space Mono'; ctx.fillStyle='#5d6987';
+  for(let k=0;k<=4;k++){ const vv=lo+(hi-lo)*k/4; const y=Y(vv); ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(w-R,y); ctx.stroke();
+    const real=log?Math.sign(vv)*(10**Math.abs(vv)-1):vv; ctx.fillText(Math.abs(real)>=1e5?real.toExponential(1):Math.round(real).toString(),4,y+3); }
+  ctx.fillText('step →',w-60,h-8);
+  if(lo<0&&hi>0){ ctx.strokeStyle='#33405f'; ctx.beginPath(); ctx.moveTo(L,Y(0)); ctx.lineTo(w-R,Y(0)); ctx.stroke(); }
+  const upto=Math.floor(tr.progress);
+  const ls=o.fate==='loop'?o.loopStart:Infinity;
+  // line
+  ctx.lineWidth=2; ctx.shadowBlur=8;
+  for(let i=1;i<upto&&i<n;i++){
+    const inLoop=i>ls; ctx.strokeStyle=inLoop?'#ff5ec4':'#5ef0ff'; ctx.shadowColor=ctx.strokeStyle;
+    ctx.beginPath(); ctx.moveTo(X(i-1),Y(vals[i-1])); ctx.lineTo(X(i),Y(vals[i])); ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+  const dotR=n>200?1.5:n>60?2.5:3.5;
+  for(let i=0;i<upto&&i<n;i++){
+    ctx.fillStyle=i>=ls?'#ff5ec4':(P[i]%2===0?'#5ef0ff':'#ffd166');
+    if(i===ls){ ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(X(i),Y(vals[i]),dotR+3,0,7); ctx.fill(); ctx.fillStyle='#ff5ec4'; }
+    ctx.beginPath(); ctx.arc(X(i),Y(vals[i]),dotR,0,7); ctx.fill();
+  }
+  if(hover!=null&&hover<n){
+    ctx.strokeStyle='#ffffff55'; ctx.beginPath(); ctx.moveTo(X(hover),T); ctx.lineTo(X(hover),h-B); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(X(hover),Y(vals[hover]),dotR+2,0,7); ctx.fill();
+  }
+  tr.geom={X,L,R,w,n};
+}
+$('tr-canvas').addEventListener('mousemove',e=>{
+  if(!tr.geom) return; const rect=e.target.getBoundingClientRect(); const x=e.clientX-rect.left;
+  const g=tr.geom; let i=Math.round((x-g.L)/(g.w-g.L-g.R)*(g.n-1)); i=Math.max(0,Math.min(g.n-1,i));
+  if(i>=Math.floor(tr.progress)) return;
+  drawTrace(i); const tip=$('tr-tip'); tip.style.display='block';
+  tip.textContent=`step ${i}: ${tr.rule.fmt(tr.o.path[i])}`;
+  tip.style.left=Math.min(x+12,rect.width-150)+'px'; tip.style.top='8px';
+});
+$('tr-canvas').addEventListener('mouseleave',()=>{ $('tr-tip').style.display='none'; if(tr.o) drawTrace(); });
+$('tr-go').onclick=trace;
+$('tr-n').addEventListener('keydown',e=>{ if(e.key==='Enter') trace(); });
+$('tr-prev').onclick=()=>{ $('tr-n').value=+$('tr-n').value-1; trace(); };
+$('tr-next').onclick=()=>{ $('tr-n').value=+$('tr-n').value+1; trace(); };
+$('tr-rand').onclick=()=>{ const r=getRule(); const hi=r.max!==undefined?Math.min(r.max,9999):999; const lo=r.min!==undefined?Math.max(r.min,1):1; $('tr-n').value=lo+Math.floor(Math.random()*(hi-lo+1)); trace(); };
+$('tr-log').onchange=()=>drawTrace();
+
+// ============================ BASINS ============================
+let basinCache=null, scanTimer=0;
+function scheduleScan(){ clearTimeout(scanTimer); $('bs-msg').textContent='scanning…'; scanTimer=setTimeout(scan,30); }
+function scan(){
+  const r=getRule(); const N=+$('bs-n').value; const neg=$('bs-neg').checked&&r.neg;
+  const t0=performance.now();
+  const res=scanBasins(r,N,neg);
+  const loops=res.groups.filter(g=>g.fate==='loop').sort((a,b)=>b.count-a.count);
+  const color=new Map(); loops.forEach((g,i)=>color.set(g.key,PALETTE[i%PALETTE.length]));
+  color.set('escape','#3a3f4f'); color.set('timeout','#6b5a2a');
+  basinCache={r,N,neg,res,loops,color};
+  $('bs-msg').textContent=`${res.items.length.toLocaleString()} numbers in ${Math.round(performance.now()-t0)} ms`;
+  drawMosaic(); drawScatter(); renderLegend();
+}
+function renderLegend(){
+  const {r,res,loops,color}=basinCache; const tot=res.items.length; const fmt=r.fmt;
+  const rows=loops.map(g=>`<div class="lg"><span class="sw" style="background:${color.get(g.key)};box-shadow:0 0 8px ${color.get(g.key)}"></span>
+    <code>${cycleText(g.canon,fmt)}</code><span class="ct">${g.count.toLocaleString()}<br>${(100*g.count/tot).toFixed(1)}%<br><button class="btn" style="padding:2px 6px;font-size:11px" data-tr="${g.first}">trace</button></span></div>`);
+  const esc=res.groups.find(g=>g.key==='escape'); const to=res.groups.find(g=>g.key==='timeout');
+  if(esc) rows.push(`<div class="lg"><span class="sw" style="background:#3a3f4f"></span><code>Escaped past ${fmtNum(r.cap)} — maybe forever?</code><span class="ct">${esc.count.toLocaleString()}<br><button class="btn" style="padding:2px 6px;font-size:11px" data-tr="${esc.first}">trace</button></span></div>`);
+  if(to) rows.push(`<div class="lg"><span class="sw" style="background:#6b5a2a"></span><code>Still wandering after ${r.maxSteps} steps</code><span class="ct">${to.count}</span></div>`);
+  $('bs-legend').innerHTML=`<p class="note" style="margin:0 0 4px">${loops.length} loop${loops.length===1?'':'s'} found.</p>`+rows.join('');
+  $('bs-legend').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{ $('tr-n').value=b.dataset.tr; state.tab='trace'; renderTab(); });
+}
+function mosaicGeom(w,h,count){
+  let cols=Math.ceil(Math.sqrt(count*w/h)); let cell=w/cols; let rows=Math.ceil(count/cols);
+  while(rows*cell>h){ cols++; cell=w/cols; rows=Math.ceil(count/cols); }
+  return {cols,cell};
+}
+function drawMosaic(){
+  const c=$('bs-mosaic'); const {ctx,w,h}=setupCanvas(c); const {res,color}=basinCache; const items=res.items;
+  ctx.clearRect(0,0,w,h); const g=mosaicGeom(w,h,items.length); basinCache.mg=g;
+  const gap=g.cell>6?1:0;
+  items.forEach((it,i)=>{ const x=(i%g.cols)*g.cell, y=Math.floor(i/g.cols)*g.cell; ctx.fillStyle=color.get(it.key)||'#333'; ctx.fillRect(x,y,g.cell-gap,g.cell-gap);
+    if(g.cell>=22){ ctx.fillStyle='#000a'; ctx.font=`${Math.min(11,g.cell/3)}px Space Mono`; ctx.fillText(String(it.n),x+2,y+g.cell/2+3); } });
+}
+function mosaicIndex(e){ const rect=e.target.getBoundingClientRect(); const g=basinCache.mg; const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  const col=Math.floor(x/g.cell), row=Math.floor(y/g.cell); if(col>=g.cols) return -1; const i=row*g.cols+col; return i<basinCache.res.items.length?i:-1; }
+$('bs-mosaic').addEventListener('mousemove',e=>{ if(!basinCache||!basinCache.mg) return; const i=mosaicIndex(e); const tip=$('bs-tip'); if(i<0){tip.style.display='none';return;}
+  const it=basinCache.res.items[i]; const rect=e.target.getBoundingClientRect();
+  tip.style.display='block'; tip.textContent=`${basinCache.r.fmt(it.n)}: ${it.fate==='loop'?it.steps+' steps':it.fate}, peak ${basinCache.r.fmt(it.peak)}`;
+  tip.style.left=Math.min(e.clientX-rect.left+12,rect.width-220)+'px'; tip.style.top=(e.clientY-rect.top+14)+'px'; });
+$('bs-mosaic').addEventListener('mouseleave',()=>$('bs-tip').style.display='none');
+$('bs-mosaic').addEventListener('click',e=>{ if(!basinCache) return; const i=mosaicIndex(e); if(i<0) return; $('tr-n').value=basinCache.res.items[i].n; state.tab='trace'; renderTab(); });
+function drawScatter(hover){
+  const c=$('bs-scatter'); const {ctx,w,h}=setupCanvas(c); const {res,color,r}=basinCache; const it=res.items; if(!it.length) return;
+  const L=44,R=10,T=10,B=22; const n=it.length; const maxS=Math.max(1,...it.map(d=>d.steps));
+  const X=i=>L+(n<=1?0:i/(n-1))*(w-L-R), Y=s=>T+(1-s/maxS)*(h-T-B);
+  ctx.clearRect(0,0,w,h); ctx.font='10px Space Mono'; ctx.fillStyle='#5d6987';
+  for(let k=0;k<=4;k++){ const s=maxS*k/4; ctx.strokeStyle='#18213a'; ctx.beginPath(); ctx.moveTo(L,Y(s)); ctx.lineTo(w-R,Y(s)); ctx.stroke(); ctx.fillText(Math.round(s),6,Y(s)+3); }
+  ctx.fillText(`${r.fmt(it[0].n)}`,L,h-6); ctx.fillText(`${r.fmt(it[n-1].n)}`,w-R-40,h-6);
+  const recs=[]; let best=-1;
+  it.forEach((d,i)=>{ ctx.fillStyle=color.get(d.key)||'#555'; ctx.globalAlpha=d.fate==='loop'?0.85:0.4; ctx.fillRect(X(i)-1,Y(d.steps)-1,2.2,2.2); if(d.fate==='loop'&&d.steps>best){ best=d.steps; recs.push(i);} });
+  ctx.globalAlpha=1;
+  recs.forEach(i=>{ ctx.strokeStyle='#ffd166'; ctx.beginPath(); ctx.arc(X(i),Y(it[i].steps),4,0,7); ctx.stroke(); });
+  if(hover!=null){ ctx.strokeStyle='#fff8'; ctx.beginPath(); ctx.moveTo(X(hover),T); ctx.lineTo(X(hover),h-B); ctx.stroke(); }
+  basinCache.sg={L,R,w,n};
+  const top=recs.slice(-6).map(i=>`${r.fmt(it[i].n)} (${it[i].steps})`).join(', ');
+  $('bs-records').innerHTML=`Gold rings are <b>record-breakers</b>: numbers that take longer than every number before them. Latest records: ${top}.`;
+}
+$('bs-scatter').addEventListener('mousemove',e=>{ if(!basinCache||!basinCache.sg) return; const g=basinCache.sg; const rect=e.target.getBoundingClientRect(); const x=e.clientX-rect.left;
+  let i=Math.round((x-g.L)/(g.w-g.L-g.R)*(g.n-1)); i=Math.max(0,Math.min(g.n-1,i)); drawScatter(i);
+  const d=basinCache.res.items[i]; const tip=$('bs-tip2'); tip.style.display='block'; tip.textContent=`${basinCache.r.fmt(d.n)}: ${d.fate==='loop'?d.steps+' steps':d.fate}`;
+  tip.style.left=Math.min(x+12,rect.width-160)+'px'; tip.style.top='8px'; });
+$('bs-scatter').addEventListener('mouseleave',()=>{ $('bs-tip2').style.display='none'; if(basinCache) drawScatter(); });
+$('bs-n').oninput=e=>{ $('bs-nv').textContent=e.target.value; };
+$('bs-n').onchange=scheduleScan; $('bs-neg').onchange=scheduleScan; $('bs-go').onclick=scheduleScan;
+
+// ============================ CORAL ============================
+let coralTimer=0;
+function scheduleCoral(){ clearTimeout(coralTimer); coralTimer=setTimeout(drawCoral,40); }
+function drawCoral(){
+  const r=getRule(); const c=$('co-canvas');
+  if(!r.parity){ $('co-controls').style.display='none'; $('co-msg').innerHTML='Coral pictures bend left on even numbers and right on odd ones, so they only make sense for the halving rules: pick <b>Collatz</b> or <b>Build-a-Rule</b>.'; const {ctx,w,h}=setupCanvas(c); ctx.clearRect(0,0,w,h); return; }
+  $('co-controls').style.display='';
+  const N=+$('co-n').value, ea=+$('co-e').value*Math.PI/180, oa=+$('co-o').value*Math.PI/180, mode=$('co-color').value;
+  $('co-nv').textContent=N; $('co-ev').textContent=$('co-e').value+'°'; $('co-ov').textContent=$('co-o').value+'°';
+  const paths=[]; let minX=0,maxX=0,minY=0,maxY=0,maxDepth=1; const loopKeys=new Map(); let skipped=0;
+  for(let n=1;n<=N;n++){
+    const o=analyze(r,n); if(o.fate!=='loop'){ skipped++; continue; }
+    if(!loopKeys.has(o.key)) loopKeys.set(o.key,loopKeys.size);
+    const seq=o.path.slice(0,o.steps+1).reverse(); // anchor ... n
+    const pts=new Float32Array(seq.length*2); let x=0,y=0,ang=-Math.PI/2;
+    for(let i=1;i<seq.length;i++){ ang+= (seq[i]%2===0)? ea : -oa; x+=Math.cos(ang); y+=Math.sin(ang); pts[i*2]=x; pts[i*2+1]=y;
+      if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+    maxDepth=Math.max(maxDepth,seq.length);
+    paths.push({n,pts,len:seq.length,loop:loopKeys.get(o.key)});
+  }
+  const {ctx,w,h}=setupCanvas(c); ctx.fillStyle='#05070d'; ctx.fillRect(0,0,w,h);
+  const pad=20; const s=Math.min((w-2*pad)/Math.max(1,maxX-minX),(h-2*pad)/Math.max(1,maxY-minY));
+  const ox=pad+((w-2*pad)-(maxX-minX)*s)/2-minX*s, oy=pad+((h-2*pad)-(maxY-minY)*s)/2-minY*s;
+  ctx.globalCompositeOperation=$('co-glow').checked?'lighter':'source-over';
+  ctx.lineWidth=Math.max(0.6,Math.min(2,s*0.35)); ctx.lineCap='round';
+  const alpha=Math.max(0.05,Math.min(0.5,60/Math.sqrt(N)/4));
+  for(const p of paths){
+    let hue;
+    if(mode==='loop'){ ctx.strokeStyle=PALETTE[p.loop%PALETTE.length]; ctx.globalAlpha=alpha*1.4; }
+    else if(mode==='start'){ hue=190+170*(p.n/N); ctx.strokeStyle=`hsl(${hue},95%,62%)`; ctx.globalAlpha=alpha*1.4; }
+    else { hue=185+140*(p.len/maxDepth); ctx.strokeStyle=`hsl(${hue},95%,60%)`; ctx.globalAlpha=alpha*1.4; }
+    ctx.beginPath(); ctx.moveTo(ox+p.pts[0]*s,oy+p.pts[1]*s);
+    for(let i=1;i<p.len;i++) ctx.lineTo(ox+p.pts[i*2]*s,oy+p.pts[i*2+1]*s);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  $('co-msg').textContent=`${paths.length.toLocaleString()} paths drawn`+(loopKeys.size>1?`, growing from ${loopKeys.size} different loops (all drawn from the same root)`:'')+(skipped?`; ${skipped} escaping numbers skipped`:'')+'.';
+}
+['co-n','co-e','co-o','co-color','co-glow'].forEach(id=>$(id).addEventListener('input',scheduleCoral));
+$('co-png').onclick=()=>{ const a=document.createElement('a'); a.download='orbit-coral.png'; a.href=$('co-canvas').toDataURL('image/png'); a.click(); };
+
+// ============================ LOOP HUNTER ============================
+const F={c:linear(3,1),m:linear(3,-1),f5:linear(5,1),t5:linear(3,5),
+  happy:n=>sumPowDigits(n,2),cubes:n=>sumPowDigits(n,3),k4:n=>kaprekar(n,4),al:aliquot};
+const quick=(f,n,cap=1e14,max=5000)=>analyze({f,cap,maxSteps:max},n);
+let RECORD=1,RECORD_STEPS=0; for(let n=1;n<1000;n++){ const s=quick(F.c,n).steps; if(s>RECORD_STEPS){RECORD_STEPS=s;RECORD=n;} }
+const CHALLENGES=[
+  {id:'hail',title:'Hailstorm',tag:'Collatz',open:['collatz'],start:27,
+    text:'Find a starting number under 100 that takes <b>more than 100 steps</b> to reach 1.',
+    check:n=>n>=1&&n<100&&quick(F.c,n).steps>100},
+  {id:'record',title:'Record Holder',tag:'Collatz',open:['collatz'],start:700,
+    text:'Which number under 1000 takes the <b>longest</b> to reach 1? (Hint: the Basin Map\'s gold rings.)',
+    check:n=>n===RECORD},
+  {id:'loop5',title:'The Second Loop',tag:'3n − 1',open:['custom',3,-1],start:5,
+    text:'Under 3n − 1, find a number that is <b>not itself in</b> the loop through 5, but falls into it.',
+    check:n=>{ if(n<1) return false; const o=quick(F.m,n); return o.fate==='loop'&&o.cycle.includes(5)&&!o.cycle.includes(n); }},
+  {id:'loop17',title:'The Third Loop',tag:'3n − 1',open:['custom',3,-1],start:17,
+    text:'Under 3n − 1, find a number <b>outside</b> the big loop through 17 that ends up in it.',
+    check:n=>{ if(n<1) return false; const o=quick(F.m,n); return o.fate==='loop'&&o.cycle.includes(17)&&!o.cycle.includes(n); }},
+  {id:'neg',title:'Negative Space',tag:'Collatz',open:['collatz'],start:-17,
+    text:'Collatz with negative numbers: find a starting number <b>outside</b> the loop through −17 that lands in it.',
+    check:n=>{ if(n>=0) return false; const o=quick(F.c,n); return o.fate==='loop'&&o.cycle.includes(-17)&&!o.cycle.includes(n); }},
+  {id:'run',title:'Runaway',tag:'5n + 1',open:['custom',5,1],start:7,
+    text:'Under 5n + 1, find a starting number <b>under 20</b> that grows past 100 trillion. (Nobody has proven these escape forever — but nobody has seen one come back.)',
+    check:n=>n>=1&&n<20&&quick(F.f5,n).fate==='escape'},
+  {id:'zoo',title:'Zookeeper',tag:'3n + 5',open:['custom',3,5],start:19,
+    text:'Under 3n + 5, find a positive number whose loop contains <b>neither 1 nor 5</b>.',
+    check:n=>{ if(n<1) return false; const o=quick(F.t5,n); return o.fate==='loop'&&!o.cycle.includes(1)&&!o.cycle.includes(5); }},
+  {id:'happy',title:'Cheer Up',tag:'Happy',open:['happy'],start:23,
+    text:'Find a <b>happy</b> number between 20 and 40.',
+    check:n=>n>=20&&n<=40&&quick(F.happy,n).anchor===1},
+  {id:'narc',title:'Self-Portrait',tag:'Digit cubes',open:['cubes'],start:153,
+    text:'153 = 1³ + 5³ + 3³. Find <b>another</b> three-digit number equal to the sum of the cubes of its digits.',
+    check:n=>n>=100&&n<=999&&n!==153&&F.cubes(n)===n},
+  {id:'kap7',title:'The Long Way to 6174',tag:'Kaprekar',open:['kap4'],start:3524,
+    text:'Find a four-digit number that takes <b>exactly 7 steps</b> (the maximum) to reach 6174.',
+    check:n=>n>=1000&&n<=9999&&(()=>{ const o=quick(F.k4,n,1e14,100); return o.anchor===6174&&o.steps===7; })()},
+  {id:'perfect',title:'Perfection',tag:'Divisors',open:['aliquot'],start:28,
+    text:'6 and 28 are <b>perfect</b>: their divisors add back up to themselves. Find the next one.',
+    check:n=>n>28&&n<1e8&&aliquot(n)===n},
+  {id:'friend',title:'Best Friends',tag:'Divisors',open:['aliquot'],start:1184,
+    text:'1184 is half of an <b>amicable pair</b>. Who is its partner?',
+    check:n=>n!==1184&&aliquot(1184)===n&&aliquot(n)===1184},
+];
+let solved={}; try{ solved=JSON.parse(localStorage.getItem('orbitlab.solved')||'{}'); }catch(e){}
+function saveSolved(){ try{ localStorage.setItem('orbitlab.solved',JSON.stringify(solved)); }catch(e){} }
+function renderHunt(){
+  const done=CHALLENGES.filter(c=>solved[c.id]).length;
+  $('hu-progress').textContent=`${done} / ${CHALLENGES.length} LOOPS HUNTED`;
+  $('hu-cards').innerHTML=CHALLENGES.map(c=>`<div class="card${solved[c.id]?' solved':''}" id="card-${c.id}">
+    <h4><span>${solved[c.id]?'✔ ':''}${c.title}</span><span class="tag">${c.tag}</span></h4>
+    <p>${c.text}</p>
+    <div class="row"><input type="number" id="in-${c.id}" placeholder="your number" value="${solved[c.id]??''}">
+    <button class="btn primary" data-check="${c.id}">CHECK</button><button class="btn" data-open="${c.id}">Open in lab</button></div>
+    <div class="fb" id="fb-${c.id}">${solved[c.id]!=null?'Solved with '+solved[c.id]+'.':''}</div></div>`).join('');
+  document.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>checkChallenge(b.dataset.check));
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ const c=CHALLENGES.find(x=>x.id===b.dataset.open);
+    state.rule=c.open[0]; if(c.open[0]==='custom'){ state.a=c.open[1]; state.b=c.open[2]; } save(); onRuleChange(false); $('tr-n').value=c.start; state.tab='trace'; renderTab(); });
+  CHALLENGES.forEach(c=>$('in-'+c.id).addEventListener('keydown',e=>{ if(e.key==='Enter') checkChallenge(c.id); }));
+}
+function checkChallenge(id){
+  const c=CHALLENGES.find(x=>x.id===id); const raw=$('in-'+id).value.trim(); const n=Math.round(+raw); const fb=$('fb-'+id);
+  if(raw===''||!Number.isFinite(n)){ fb.className='fb no'; fb.textContent='Type a whole number first.'; return; }
+  let ok=false; try{ ok=c.check(n); }catch(e){ ok=false; }
+  if(ok){ solved[id]=n; saveSolved(); renderHunt(); const f=$('fb-'+id); f.className='fb ok'; f.textContent=`Yes! ${n} works.`; }
+  else { fb.className='fb no'; fb.textContent=`${n} doesn't do it. Trace it in the lab to see why.`; }
+}
+$('hu-reset').onclick=()=>{ if(confirm('Clear all solved challenges?')){ solved={}; saveSolved(); renderHunt(); } };
+
+// ============================ MYSTERY ORBIT ============================
+const MYST=[
+  {name:'Collatz: odd → 3n + 1',f:F.c,gen:()=>3+rand(300),why:'Evens halve; odds become 3n + 1, always landing on an even number.'},
+  {name:'odd → 3n − 1',f:F.m,gen:()=>3+rand(300),why:'Evens halve; odds become 3n − 1 — one less than Collatz would give.'},
+  {name:'odd → 5n + 1',f:F.f5,gen:()=>3+rand(120),why:'Evens halve; odds become 5n + 1, which tends to make numbers balloon.'},
+  {name:'odd → 3n + 5',f:F.t5,gen:()=>3+rand(300),why:'Evens halve; odds become 3n + 5.'},
+  {name:'Sum of squared digits',f:F.happy,gen:()=>10+rand(990),why:'Each number becomes the sum of its digits squared, so values stay small fast.'},
+  {name:'Sum of cubed digits',f:F.cubes,gen:()=>10+rand(990),why:'Each number becomes the sum of its digits cubed.'},
+  {name:'Kaprekar (4-digit)',f:F.k4,gen:()=>{ let n; do{ n=1000+rand(9000);}while(n%1111===0); return n; },why:'Sort the digits high-to-low and low-to-high, subtract. Look for 6174!'},
+  {name:'Sum of proper divisors',f:F.al,gen:()=>10+rand(290),why:'Each number becomes the sum of its divisors (not counting itself). Primes drop straight to 1.'},
+];
+function rand(k){ return Math.floor(Math.random()*k); }
+let mystery=null, myScore={right:0,total:0,streak:0,best:0};
+try{ Object.assign(myScore,JSON.parse(localStorage.getItem('orbitlab.mystery')||'{}')); }catch(e){}
+function prefix(f,n,len){ const out=[n]; let x=n; for(let i=1;i<len;i++){ x=f(x); out.push(x); if(Math.abs(x)>1e14) break; } return out; }
+function newMystery(){
+  for(let tries=0;tries<50;tries++){
+    const ans=MYST[rand(MYST.length)]; const n=ans.gen(); const seq=prefix(ans.f,n,14);
+    const sig=seq.join(',');
+    // distractors must produce a different sequence from the same start
+    const others=MYST.filter(m=>m!==ans&&prefix(m.f,n,14).join(',')!==sig);
+    if(others.length<3) continue;
+    others.sort(()=>Math.random()-.5);
+    const opts=[ans,...others.slice(0,3)].sort(()=>Math.random()-.5);
+    mystery={ans,n,seq,opts,answered:false}; break;
+  }
+  drawMystery();
+}
+function drawMystery(){
+  if(!mystery) return;
+  $('my-score').textContent=`SCORE ${myScore.right}/${myScore.total} · STREAK ${myScore.streak} · BEST ${myScore.best}`;
+  $('my-chips').innerHTML=mystery.seq.map((v,i)=>`<span class="chip">${fmtNum(v)}</span>`+(i<mystery.seq.length-1?'<span class="arrow">→</span>':'<span class="arrow">…</span>')).join('');
+  const c=$('my-canvas'); const {ctx,w,h}=setupCanvas(c); const s=mystery.seq; const lo=Math.min(...s), hi=Math.max(...s)||1;
+  ctx.clearRect(0,0,w,h); ctx.strokeStyle='#5ef0ff'; ctx.lineWidth=2; ctx.shadowColor='#5ef0ff'; ctx.shadowBlur=8; ctx.beginPath();
+  s.forEach((v,i)=>{ const x=20+i/(s.length-1)*(w-40), y=h-16-(v-lo)/((hi-lo)||1)*(h-32); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); ctx.shadowBlur=0;
+  s.forEach((v,i)=>{ const x=20+i/(s.length-1)*(w-40), y=h-16-(v-lo)/((hi-lo)||1)*(h-32); ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(x,y,3,0,7); ctx.fill(); });
+  $('my-choices').innerHTML=mystery.opts.map((m,i)=>`<button class="choice" data-i="${i}">${m.name}</button>`).join('');
+  $('my-explain').textContent='';
+  document.querySelectorAll('.choice').forEach(b=>b.onclick=()=>answerMystery(+b.dataset.i,b));
+}
+function answerMystery(i,btn){
+  if(mystery.answered) return; mystery.answered=true;
+  const pick=mystery.opts[i]; const ok=pick===mystery.ans;
+  myScore.total++; if(ok){ myScore.right++; myScore.streak++; myScore.best=Math.max(myScore.best,myScore.streak);} else myScore.streak=0;
+  try{ localStorage.setItem('orbitlab.mystery',JSON.stringify(myScore)); }catch(e){}
+  document.querySelectorAll('.choice').forEach((b,j)=>{ if(mystery.opts[j]===mystery.ans) b.classList.add('right'); else if(j===i) b.classList.add('wrong'); });
+  $('my-score').textContent=`SCORE ${myScore.right}/${myScore.total} · STREAK ${myScore.streak} · BEST ${myScore.best}`;
+  const a=mystery.ans, n=mystery.seq[0], nx=mystery.seq[1];
+  $('my-explain').innerHTML=`${ok?'✔ Correct!':'✘ Not quite.'} It was <b>${a.name}</b>. ${a.why} Check the first step: ${fmtNum(n)} → ${fmtNum(nx)}.`;
+}
+$('my-new').onclick=newMystery;
+
+// ============================ INIT ============================
+let resizeTimer=0;
+window.addEventListener('resize',()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(()=>{ if(state.tab==='trace') drawTrace(); else if(state.tab==='basins'&&basinCache){ drawMosaic(); drawScatter(); } else if(state.tab==='coral') drawCoral(); else if(state.tab==='mystery') drawMystery(); },120); });
+if(!RULES[state.rule]) state.rule='collatz';
+state.tab='trace';
+onRuleChange(true);
+</script>
+</body>
+</html>

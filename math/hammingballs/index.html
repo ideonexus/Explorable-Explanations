@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamming Balls — Packing Spheres in Binary Space</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d14;--panel:#111725;--panel2:#182033;--line:#26324a;--text:#e6ecf7;--dim:#8a97b2;
+  --accent:#4fd1ff;--accent2:#ff6bd6;--good:#7cff8a;--bad:#ff5c7a;--warn:#ffd166;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at top,#141c30 0%,#0a0d14 65%) fixed;color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;line-height:1.5}
+header{padding:24px 20px 6px;text-align:center}
+h1{font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:.08em;margin:0;font-size:clamp(24px,4.5vw,42px);
+  background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(79,209,255,.25))}
+.sub{color:var(--dim);margin:6px auto 0;max-width:760px;font-size:15px}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:14px 12px 4px}
+nav button{font-family:Orbitron,sans-serif;font-weight:700;font-size:13px;letter-spacing:.06em;background:var(--panel);color:var(--dim);
+  border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;transition:.2s}
+nav button:hover{color:var(--text);border-color:#3b4c70}
+nav button.on{color:var(--accent);border-color:var(--accent);box-shadow:0 0 16px rgba(79,209,255,.3)}
+main{max-width:1240px;margin:0 auto;padding:10px 16px 40px}
+.tab{display:none}.tab.on{display:block;animation:fade .35s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.lesson{background:linear-gradient(135deg,rgba(79,209,255,.07),rgba(255,107,214,.05));border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px;color:#cdd6ea;font-size:15px}
+.lesson b{color:var(--text)}
+.lesson h3{margin:0 0 4px;font-family:Orbitron,sans-serif;font-size:14px;letter-spacing:.08em;color:var(--accent)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+h2{font-family:Orbitron,sans-serif;font-size:14px;letter-spacing:.1em;color:var(--accent2);margin:0 0 10px;text-transform:uppercase}
+h4{margin:14px 0 6px;font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.btn{font-family:'Space Mono',monospace;font-size:13px;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:7px 11px;border-radius:8px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:#4a5d86}
+.btn.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 10px rgba(79,209,255,.3)}
+.btn.pri{background:linear-gradient(90deg,#1b3d55,#3a1d4d);border-color:#4a5d86}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mono{font-family:'Space Mono',monospace}
+.dim{color:var(--dim)}
+.small{font-size:13px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number],input[type=text],select{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 9px;font-family:'Space Mono',monospace;font-size:14px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:#cdd6ea;cursor:pointer}
+.bitstr{font-family:'Space Mono',monospace;letter-spacing:.06em}
+.bitstr .d{color:var(--accent2);font-weight:700;text-shadow:0 0 8px rgba(255,107,214,.6)}
+/* explorer */
+#exWrap{position:relative}
+#exCanvas{width:100%;height:540px;display:block;border-radius:12px;background:radial-gradient(circle at 50% 45%,#141d33,#0b0f1a 70%);cursor:grab;touch-action:none}
+#exCanvas:active{cursor:grabbing}
+@media(max-width:700px){#exCanvas{height:400px}}
+#exHover{position:absolute;left:12px;bottom:12px;background:rgba(10,13,20,.85);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;pointer-events:none;max-width:calc(100% - 24px)}
+#exHint{position:absolute;right:12px;top:10px;font-size:12px;color:var(--dim);text-align:right;pointer-events:none}
+.shell{display:grid;grid-template-columns:16px 82px 64px 1fr;gap:6px;align-items:center;font-size:13px;padding:3px 0;border-bottom:1px dashed #1f2940}
+.sw{width:12px;height:12px;border-radius:50%}
+.shell.out{opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px}
+.big{font-family:Orbitron,sans-serif;font-size:22px;color:var(--accent)}
+/* puzzle */
+#pzLevels .btn{text-align:left}
+#pzGridWrap{overflow:auto;padding:4px}
+#pzGrid{display:grid;gap:4px;min-width:min-content}
+.hdr{font-family:'Space Mono',monospace;font-size:11px;color:var(--dim);display:flex;align-items:center;justify-content:center}
+.tile{font-family:'Space Mono',monospace;border:1px solid #232d44;background:#141b2b;color:#9fb0cf;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:background .15s,box-shadow .15s;padding:7px 2px;position:relative}
+.tile:hover{border-color:#5a6f9a}
+.tile.ctr{font-weight:700;box-shadow:0 0 14px currentColor}
+.tile.ovl{background:repeating-linear-gradient(45deg,rgba(255,92,122,.55) 0 5px,rgba(255,92,122,.15) 5px 10px)!important;border-color:var(--bad)!important;color:#fff}
+.tile.clash{outline:2px solid var(--bad);outline-offset:1px}
+.tile.pv{outline:2px dashed var(--good);outline-offset:-3px}
+.tile.pvbad{outline:2px dashed var(--bad);outline-offset:-3px}
+.tile.legal::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 6px var(--good)}
+.stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #1f2940;font-size:14px}
+.stat b{font-family:'Space Mono',monospace}
+#pzMsg{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:14px}
+#pzMsg.win{border-color:var(--good);box-shadow:0 0 18px rgba(124,255,138,.25)}
+#pzMsg.warn{border-color:var(--bad)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+/* channel */
+.bits{display:flex;gap:4px;flex-wrap:wrap}
+.bit{width:34px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);display:flex;align-items:center;justify-content:center;
+  font-family:'Space Mono',monospace;font-size:18px;font-weight:700}
+.bit.click{cursor:pointer}.bit.click:hover{border-color:var(--accent)}
+.bit.flip{border-color:var(--bad);color:var(--bad);box-shadow:0 0 10px rgba(255,92,122,.5);background:#2a1420}
+.chip{font-family:'Space Mono',monospace;font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
+.chip.on{color:#0a0d14;font-weight:700}
+.dec{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;margin-top:6px}
+.dec .best{color:var(--good)}
+#ncVerdict{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:15px}
+.msgrow{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed #1f2940;align-items:start}
+.msgrow .txt{font-family:'Space Mono',monospace;font-size:15px;word-break:break-all;letter-spacing:.03em}
+.msgrow .txt .bad{color:var(--bad);background:rgba(255,92,122,.15);border-radius:3px}
+@media(max-width:600px){.msgrow{grid-template-columns:1fr}}
+canvas.chart{width:100%;height:260px;display:block}
+/* scale */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.card .v{font-family:'Space Mono',monospace;font-size:18px;margin-top:4px;word-break:break-all}
+.card .e{font-size:13px;color:#b7c2da;margin-top:4px}
+footer{text-align:center;color:#56627d;font-size:12px;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>HAMMING BALLS</h1>
+  <p class="sub">A string of bits is a point. Its neighbors are the strings one flip away. Grow a "ball" of neighbors, then try to pack as many balls as you can into binary space without overlaps. That's how error-correcting codes work.</p>
+</header>
+<nav id="nav">
+  <button data-tab="ex" class="on">1 · EXPLORER</button>
+  <button data-tab="pz">2 · PACKING PUZZLE</button>
+  <button data-tab="nc">3 · NOISY CHANNEL</button>
+  <button data-tab="sc">4 · SCALE UP</button>
+</nav>
+<main>
+
+<!-- ================= EXPLORER ================= -->
+<section class="tab on" id="tab-ex">
+  <div class="lesson"><h3>THE SHAPE OF BINARY SPACE</h3>
+    Every <b>n</b>-bit string is a corner of an <b>n</b>-dimensional cube. Two corners are joined by an edge when they differ in exactly <b>one</b> bit, and each edge color is the bit that flips. The <b>Hamming distance</b> between two strings is how many edges you have to walk between them. A <b>Hamming ball</b> of radius <b>r</b> is a center plus every corner within <b>r</b> steps.
+  </div>
+  <div class="two">
+    <div class="panel" id="exWrap">
+      <canvas id="exCanvas"></canvas>
+      <div id="exHint">drag to rotate · click a corner to make it the center<br>shift-click or right-click: measure distance</div>
+      <div id="exHover" style="display:none"></div>
+    </div>
+    <div class="panel">
+      <h2>Controls</h2>
+      <h4>Bits (dimensions)</h4>
+      <div class="row" id="exN"></div>
+      <h4>Radius: <span id="exRval" class="mono" style="color:var(--accent)">1</span></h4>
+      <input type="range" id="exR" min="0" max="3" value="1">
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="exGrow">▶ Grow ball</button>
+        <button class="btn" id="exRand">⚄ Random center</button>
+        <button class="btn" id="exClearT">✕ Clear measure</button>
+      </div>
+      <h4>Click sets</h4>
+      <div class="row"><button class="btn on" id="exModeC">Center</button><button class="btn" id="exModeM">Measure target</button></div>
+      <div class="row" style="margin-top:10px;gap:14px">
+        <label class="chk"><input type="checkbox" id="exAuto" checked> Auto-rotate</label>
+        <label class="chk"><input type="checkbox" id="exLabels" checked> Labels</label>
+        <label class="chk"><input type="checkbox" id="exShells" checked> Tint far shells</label>
+      </div>
+      <div id="exInfo"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PUZZLE ================= -->
+<section class="tab" id="tab-pz">
+  <div class="lesson"><h3>PACK THE BALLS</h3>
+    Click a string to place a ball <b>center</b>. Its ball (every string within distance <b>r</b>) gets tinted. <b>Balls may not overlap</b>: if a string sat in two balls, you couldn't tell which center it belonged to. Hover to preview a ball first. The grid is arranged like a Karnaugh map, so side-by-side tiles (wrapping around the edges) differ by one bit. Some one-bit neighbors are elsewhere, though, so trust the preview.
+  </div>
+  <div class="two">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 id="pzTitle" style="margin:0">Level</h2>
+        <span class="dim small" id="pzNote"></span>
+      </div>
+      <div id="pzGridWrap"><div id="pzGrid"></div></div>
+      <div id="pzMsg"></div>
+    </div>
+    <div class="panel">
+      <h2>Levels</h2>
+      <div id="pzLevels" style="display:grid;gap:6px"></div>
+      <h4>Free play</h4>
+      <div class="row">
+        <select id="pzCn"></select><span class="dim small">bits</span>
+        <select id="pzCr"></select><span class="dim small">radius</span>
+        <button class="btn" id="pzCgo">Play</button>
+      </div>
+      <h4>Scoreboard</h4>
+      <div id="pzStats"></div>
+      <h4>Tools</h4>
+      <div class="row">
+        <button class="btn" id="pzUndo">↶ Undo</button>
+        <button class="btn" id="pzClear">✕ Clear</button>
+        <button class="btn" id="pzLegal">• Show legal spots</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="pzGreedy" title="Scan strings 000…, 001…, in order; keep each one that fits">Greedy (in order)</button>
+        <button class="btn" id="pzRgreedy" title="Same, but in random order">Greedy (random)</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn pri" id="pzSend">📡 Use my packing as a code →</button>
+      </div>
+      <p class="dim small" style="margin-top:10px">Two centers have non-overlapping radius-<span class="pzr">r</span> balls exactly when they're at least <b class="mono">2r+1</b> bits apart.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CHANNEL ================= -->
+<section class="tab" id="tab-nc">
+  <div class="lesson"><h3>WHY PACKING MATTERS</h3>
+    Choose some strings as <b>codewords</b> (ball centers) and send only those. If noise flips a few bits, the received string usually still falls inside the sent codeword's ball, so the receiver snaps it back to the <b>nearest</b> codeword. More balls means more messages. Bigger balls mean more errors fixed. Packing well gets you both.
+  </div>
+  <div class="two">
+    <div class="panel">
+      <h2>Step by step</h2>
+      <div class="row"><span class="dim small">Code:</span><select id="ncBook"></select></div>
+      <p class="small dim" id="ncBookInfo" style="margin:8px 0"></p>
+      <h4>1 · Pick a codeword to send</h4>
+      <div class="row" id="ncWords"></div>
+      <h4>2 · Sent</h4>
+      <div class="bits" id="ncSent"></div>
+      <h4>3 · Received: click bits to add noise</h4>
+      <div class="bits" id="ncRecv"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" data-flip="1">⚡ Flip 1 random</button>
+        <button class="btn" data-flip="2">⚡⚡ Flip 2</button>
+        <button class="btn" data-flip="3">⚡⚡⚡ Flip 3</button>
+        <button class="btn" id="ncReset">↺ No noise</button>
+        <button class="btn" id="ncRandom">⚄ Random codeword</button>
+      </div>
+      <div id="ncVerdict"></div>
+    </div>
+    <div class="panel">
+      <h2>Decoder's view</h2>
+      <p class="small dim" style="margin-top:0">Distance from the received string to every codeword. The decoder picks the closest one.</p>
+      <div class="dec" id="ncDec"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px">
+    <h2>Send a whole message</h2>
+    <div class="row">
+      <input type="text" id="msgText" value="HELLO FROM THE HAMMING BALLS" maxlength="80" style="flex:1;min-width:220px">
+      <button class="btn pri" id="msgGo">Transmit</button>
+      <label class="chk"><input type="checkbox" id="msgAuto"> Keep transmitting</label>
+    </div>
+    <div style="margin-top:10px">
+      <span class="dim small">Noise: each bit flips with probability</span> <b class="mono" id="msgPv" style="color:var(--warn)">5.0%</b>
+      <input type="range" id="msgP" min="0" max="0.3" step="0.005" value="0.05">
+    </div>
+    <div id="msgRows"></div>
+    <h4>Chance a character arrives wrong, by noise level</h4>
+    <canvas class="chart" id="msgChart"></canvas>
+    <p class="small dim">Repetition is simple but slow: ×3 sends 3 bits for each 1 bit of message. Hamming (7,4) protects almost as well as ×3 at low noise and sends 7 bits for every 4. That efficiency comes from its perfect ball packing.</p>
+  </div>
+</section>
+
+<!-- ================= SCALE ================= -->
+<section class="tab" id="tab-sc">
+  <div class="lesson"><h3>THE 1000-DIMENSIONAL QUESTION</h3>
+    You can't draw a 1000-bit cube, but you can count it. The ball size and the room in the space tell you the most balls that could <b>possibly</b> fit (the <b>Hamming bound</b>). A counting trick by Gilbert and Varshamov tells you how many are <b>guaranteed</b> to fit. The true best packing sits somewhere in between, and for most sizes nobody knows exactly where.
+  </div>
+  <div class="two">
+    <div class="panel">
+      <div class="cards" id="scCards"></div>
+      <h4>Ball shells: how many strings sit at each distance (log scale)</h4>
+      <canvas class="chart" id="scChart" style="height:240px"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Dials</h2>
+      <h4>Bits n</h4>
+      <div class="row"><input type="number" id="scN" min="1" max="5000" value="1000" style="width:110px"><span class="dim small">(1–5000)</span></div>
+      <input type="range" id="scNs" min="1" max="2000" value="1000">
+      <h4>Radius r: <span class="mono" id="scRv" style="color:var(--accent)">2</span></h4>
+      <input type="range" id="scR" min="0" max="40" value="2">
+      <h4>Presets</h4>
+      <div style="display:grid;gap:6px" id="scPresets"></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Explorable Explanations · Hamming Balls · named for Richard Hamming (1915–1998)</footer>
+
+<script>
+"use strict";
+/* ================= shared utilities ================= */
+const $=s=>document.querySelector(s);
+const pop=x=>{let c=0;while(x){x&=x-1;c++}return c};
+const hd=(a,b)=>pop(a^b);
+const bstr=(x,n)=>x.toString(2).padStart(n,'0');
+const gray=i=>i^(i>>1);
+function bitsHTML(x,n,ref){let s='';for(let j=0;j<n;j++){const i=n-1-j,b=(x>>i)&1;const d=ref!=null&&(((x^ref)>>i)&1);s+=d?`<span class="d">${b}</span>`:b;}return `<span class="bitstr">${s}</span>`}
+function binomBig(n,k){if(k<0||k>n)return 0n;k=Math.min(k,n-k);let r=1n;for(let i=1;i<=k;i++)r=r*BigInt(n-k+i)/BigInt(i);return r}
+function ballBig(n,r){let s=0n;for(let k=0;k<=Math.min(r,n);k++)s+=binomBig(n,k);return s}
+function log2Big(b){if(b<=0n)return -Infinity;const s=b.toString(2);if(s.length<=53)return Math.log2(parseInt(s,2));return Math.log2(parseInt(s.slice(0,53),2))+(s.length-53)}
+function commas(s){return s.replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+function fmtBig(b){const s=b.toString();if(s.length<=16)return commas(s);const l10=log2Big(b)*Math.log10(2);const e=Math.floor(l10);return `≈ ${Math.pow(10,l10-e).toFixed(3)} × 10<sup>${e}</sup>`}
+function C(n,k){return Number(binomBig(n,k))}
+const col=(i,a=1)=>`hsla(${Math.round((i*137.508+190)%360)},90%,62%,${a})`;
+function fitCanvas(cv){const r=cv.getBoundingClientRect();const d=window.devicePixelRatio||1;const W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);return {ctx,w:r.width,h:r.height}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* ================= tabs ================= */
+let curTab='ex';
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function showTab(t){curTab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+t));
+  if(t==='ex')EX.dirty=true; if(t==='nc'){ncRenderAll();msgChart()} if(t==='sc')scRender(); if(t==='pz')pzRender();}
+
+/* ================= 1. EXPLORER ================= */
+const SHELL=['#ffffff','#4fd1ff','#7cff8a','#ffd166','#ff8a5c','#ff6bd6','#b388ff','#5cffd6','#ff5c7a'];
+const EX={n:3,center:0,r:1,target:-1,hover:-1,auto:true,labels:true,shells:true,mode:'center',yaw:.75,pitch:-.42,V:null,P:null,maxN:1,pts:[],dirty:true,down:null,grow:null};
+const dirCol=(i,n,a=1)=>`hsla(${Math.round(i*360/n+200)%360},85%,66%,${a})`;
+function exVectors(n){
+  if(n<=3)return [[1,0,0],[0,1,0],[0,0,1]].slice(0,n);
+  if(n===4)return [[1,0,0],[0,1,0],[0,0,1],[.5,.42,-.38]];
+  const v=[];for(let i=0;i<n;i++){const y=1-(i+.5)/n,rad=Math.sqrt(1-y*y),th=i*2.39996+.3;v.push([Math.cos(th)*rad,y,Math.sin(th)*rad])}return v;
+}
+function exSetN(n){
+  EX.n=n;EX.center&=(1<<n)-1;EX.r=Math.min(EX.r,n);EX.target=-1;EX.hover=-1;
+  EX.V=exVectors(n);const half=[0,0,0];EX.V.forEach(v=>{for(let k=0;k<3;k++)half[k]+=v[k]/2});
+  EX.P=[];let m=0;for(let x=0;x<(1<<n);x++){const p=[-half[0],-half[1],-half[2]];for(let i=0;i<n;i++)if((x>>i)&1)for(let k=0;k<3;k++)p[k]+=EX.V[i][k];EX.P.push(p);m=Math.max(m,Math.hypot(p[0],p[1],p[2]))}
+  EX.maxN=m||1;
+  $('#exR').max=n;$('#exR').value=EX.r;$('#exRval').textContent=EX.r;
+  document.querySelectorAll('#exN .btn').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+  exInfo();EX.dirty=true;
+}
+function exPath(a,b,n){const p=[a];let x=a;for(let j=0;j<n;j++){const i=n-1-j;if(((a^b)>>i)&1){x^=1<<i;p.push(x)}}return p}
+function exDraw(){
+  const cv=$('#exCanvas');const {ctx,w,h}=fitCanvas(cv);ctx.clearRect(0,0,w,h);
+  const n=EX.n,N=1<<n,s=Math.min(w,h)*.40/EX.maxN,cx=w/2,cy=h/2+6;
+  const cyw=Math.cos(EX.yaw),syw=Math.sin(EX.yaw),cp=Math.cos(EX.pitch),sp=Math.sin(EX.pitch);
+  const pts=new Array(N);
+  for(let x=0;x<N;x++){const [X,Y,Z]=EX.P[x];const x1=X*cyw+Z*syw,z1=-X*syw+Z*cyw;const y2=Y*cp-z1*sp,z2=Y*sp+z1*cp;pts[x]={x:cx+x1*s,y:cy-y2*s,z:z2/EX.maxN}}
+  EX.pts=pts;
+  const dist=x=>hd(x,EX.center);
+  // edges
+  ctx.lineCap='round';
+  for(let x=0;x<N;x++)for(let i=0;i<n;i++){const y=x^(1<<i);if(y<x)continue;
+    const inB=dist(x)<=EX.r&&dist(y)<=EX.r;
+    ctx.strokeStyle=dirCol(i,n,inB?.95:.14);ctx.lineWidth=inB?2.4:1.1;
+    if(inB){ctx.shadowColor=dirCol(i,n,.8);ctx.shadowBlur=8}else ctx.shadowBlur=0;
+    ctx.beginPath();ctx.moveTo(pts[x].x,pts[x].y);ctx.lineTo(pts[y].x,pts[y].y);ctx.stroke();}
+  ctx.shadowBlur=0;
+  // measure path
+  if(EX.target>=0){const p=exPath(EX.center,EX.target,n);ctx.strokeStyle='rgba(255,107,214,.95)';ctx.lineWidth=5;ctx.shadowColor='#ff6bd6';ctx.shadowBlur=16;
+    ctx.beginPath();p.forEach((q,k)=>k?ctx.lineTo(pts[q].x,pts[q].y):ctx.moveTo(pts[q].x,pts[q].y));ctx.stroke();ctx.shadowBlur=0;}
+  // nodes back to front
+  const order=[...Array(N).keys()].sort((a,b)=>pts[a].z-pts[b].z);
+  const base=[0,0,16,14,11,9,7,6][n]||6;
+  const fs=n<=4?12:n<=5?11:10;
+  ctx.font=`${fs}px "Space Mono", monospace`;ctx.textBaseline='middle';
+  for(const x of order){const p=pts[x],d=dist(x),inB=d<=EX.r;const sz=base*(.8+.25*(p.z+1));
+    ctx.beginPath();ctx.arc(p.x,p.y,sz,0,Math.PI*2);
+    if(x===EX.center){ctx.fillStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=24;ctx.fill();ctx.shadowBlur=0}
+    else if(inB){ctx.fillStyle=SHELL[d];ctx.shadowColor=SHELL[d];ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0}
+    else{ctx.fillStyle='#161e31';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=EX.shells?SHELL[d]+'77':'#3a4766';ctx.stroke()}
+    if(x===EX.target){ctx.lineWidth=3;ctx.strokeStyle='#ff6bd6';ctx.beginPath();ctx.arc(p.x,p.y,sz+5,0,Math.PI*2);ctx.stroke()}
+    if(x===EX.hover){ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,sz+3,0,Math.PI*2);ctx.stroke()}
+    const showL=EX.labels&&(n<=5||inB||x===EX.hover||x===EX.target);
+    if(showL){ctx.fillStyle=x===EX.center?'#fff':inB?SHELL[d]:'#66728e';ctx.fillText(bstr(x,n),p.x+sz+4,p.y)}
+  }
+}
+function exPick(mx,my){let best=-1,bd=22*22,bz=-9;EX.pts.forEach((p,x)=>{const d=(p.x-mx)**2+(p.y-my)**2;if(d<bd||(d<bd*1.2&&p.z>bz&&best>=0&&Math.abs(d-bd)<60)){bd=d;best=x;bz=p.z}});return best}
+function exInfo(){
+  const n=EX.n,r=EX.r,c=EX.center;let terms=[],tot=0;for(let k=0;k<=r;k++){terms.push(C(n,k));tot+=C(n,k)}
+  const N=1<<n;let h=`<h4>Ball</h4><div>Center ${bitsHTML(c,n)}</div>
+   <div style="margin-top:4px"><span class="big">${tot}</span> <span class="dim">of ${N} strings (${(100*tot/N).toFixed(1)}%)</span></div>
+   <div class="mono small dim">${terms.join(' + ')} = ${tot}</div>
+   <h4>Shells: strings at each distance</h4>`;
+  for(let k=0;k<=n;k++){const list=[];for(let x=0;x<N;x++)if(hd(x,c)===k)list.push(x);
+    const show=n<=4?list.map(x=>bitsHTML(x,n,c)).join(' '):(k<=1&&n<=6?list.map(x=>bitsHTML(x,n,c)).join(' '):'<span class="dim">…</span>');
+    h+=`<div class="shell ${k<=r?'':'out'}"><span class="sw" style="background:${SHELL[k]}"></span><span>distance ${k}</span><span class="mono">C(${n},${k})=${C(n,k)}</span><span class="small" style="line-height:1.7">${show}</span></div>`}
+  if(EX.target>=0){const p=exPath(c,EX.target,n);h+=`<h4>Measure</h4><div>Distance to ${bitsHTML(EX.target,n,c)} = <b class="mono" style="color:var(--accent2)">${hd(c,EX.target)}</b></div>
+    <div class="small" style="margin-top:4px">Shortest walk: ${p.map((x,k)=>k?bitsHTML(x,n,p[k-1]):bitsHTML(x,n)).join(' → ')}</div>
+    <div class="small dim">${hd(c,EX.target)<=r?'Inside the ball.':'Outside the ball: the radius is only '+r+'.'}</div>`}
+  h+=`<h4>Edge colors = which bit flips</h4><div class="legend">${[...Array(n).keys()].map(j=>`<span><i style="background:${dirCol(n-1-j,n)}"></i>bit ${j+1}</span>`).join('')}</div>`;
+  $('#exInfo').innerHTML=h;
+}
+function exHoverInfo(){const el=$('#exHover');if(EX.hover<0){el.style.display='none';return}
+  const d=hd(EX.hover,EX.center);el.style.display='block';
+  el.innerHTML=`${bitsHTML(EX.hover,EX.n,EX.center)} · distance <b style="color:${SHELL[d]}">${d}</b> from center · ${d<=EX.r?'<span class="ok">in the ball</span>':'<span class="dim">outside</span>'}`}
+(function exInit(){
+  const nb=$('#exN');for(let n=2;n<=7;n++){const b=document.createElement('button');b.className='btn';b.dataset.n=n;b.textContent=n;b.onclick=()=>exSetN(n);nb.appendChild(b)}
+  $('#exR').oninput=e=>{EX.r=+e.target.value;$('#exRval').textContent=EX.r;exInfo();exHoverInfo();EX.dirty=true};
+  $('#exRand').onclick=()=>{EX.center=Math.floor(Math.random()*(1<<EX.n));exInfo();EX.dirty=true};
+  $('#exClearT').onclick=()=>{EX.target=-1;exInfo();EX.dirty=true};
+  $('#exGrow').onclick=()=>{if(EX.grow){clearInterval(EX.grow);EX.grow=null;$('#exGrow').textContent='▶ Grow ball';return}
+    EX.r=0;$('#exGrow').textContent='■ Stop';const step=()=>{$('#exR').value=EX.r;$('#exRval').textContent=EX.r;exInfo();EX.dirty=true};step();
+    EX.grow=setInterval(()=>{if(EX.r>=EX.n){clearInterval(EX.grow);EX.grow=null;$('#exGrow').textContent='▶ Grow ball';return}EX.r++;step()},850)};
+  const setMode=m=>{EX.mode=m;$('#exModeC').classList.toggle('on',m==='center');$('#exModeM').classList.toggle('on',m==='measure')};
+  $('#exModeC').onclick=()=>setMode('center');$('#exModeM').onclick=()=>setMode('measure');
+  $('#exAuto').onchange=e=>EX.auto=e.target.checked;
+  $('#exLabels').onchange=e=>{EX.labels=e.target.checked;EX.dirty=true};
+  $('#exShells').onchange=e=>{EX.shells=e.target.checked;EX.dirty=true};
+  const cv=$('#exCanvas');
+  const loc=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{EX.down={x:e.clientX,y:e.clientY,yaw:EX.yaw,pitch:EX.pitch,moved:false,btn:e.button,shift:e.shiftKey};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{
+    if(EX.down){const dx=e.clientX-EX.down.x,dy=e.clientY-EX.down.y;if(Math.hypot(dx,dy)>5)EX.down.moved=true;
+      if(EX.down.moved){EX.yaw=EX.down.yaw+dx*.01;EX.pitch=Math.max(-1.45,Math.min(1.45,EX.down.pitch+dy*.01));EX.dirty=true;return}}
+    const [mx,my]=loc(e);const hv=exPick(mx,my);if(hv!==EX.hover){EX.hover=hv;exHoverInfo();EX.dirty=true}});
+  cv.addEventListener('pointerup',e=>{const d=EX.down;EX.down=null;if(!d||d.moved)return;const [mx,my]=loc(e);const x=exPick(mx,my);if(x<0)return;
+    if(d.btn===2||d.shift||EX.mode==='measure')EX.target=(EX.target===x?-1:x);else{EX.center=x;if(EX.target===x)EX.target=-1}
+    exInfo();exHoverInfo();EX.dirty=true});
+  cv.addEventListener('pointerleave',()=>{EX.hover=-1;exHoverInfo();EX.dirty=true});
+  window.addEventListener('resize',()=>{EX.dirty=true;if(curTab==='nc')msgChart();if(curTab==='sc')scChart()});
+  exSetN(3);
+})();
+function loop(){if(curTab==='ex'){if(EX.auto&&!EX.down){EX.yaw+=.0035;EX.dirty=true}if(EX.dirty){exDraw();EX.dirty=false}}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ================= 2. PACKING PUZZLE ================= */
+const LEVELS=[
+ {n:3,r:1,best:2,title:'Warm-up',note:'Two balls, eight corners. Can you cover the whole cube?'},
+ {n:4,r:1,best:2,title:'Awkward Fit',note:'16 ÷ 5 = 3.2, so maybe 3 fit? Try it.'},
+ {n:5,r:1,best:4,title:'Five Bits',note:'The bound allows 5. The true record is 4.'},
+ {n:5,r:2,best:2,title:'Big Balls',note:'Radius-2 balls hold 16 strings each. There are 32 strings…'},
+ {n:6,r:1,best:8,title:'Six Bits',note:'64 strings, 7 per ball. Bound says 9; the record is 8.'},
+ {n:7,r:1,best:16,title:"Hamming's Discovery",note:'128 strings, 8 per ball. Find 16 with zero gaps.'},
+ {n:8,r:1,best:20,title:'Expert: Twenty',note:'Proven best is 20. Greedy methods only find 16.'}
+];
+const PZ={assisted:false,lvl:0,n:3,r:1,best:2,centers:[],hover:-1,showLegal:false,tiles:[],custom:false,title:'',note:''};
+let solved={};try{solved=JSON.parse(localStorage.getItem('hammingBalls.solved')||'{}')}catch(e){solved={}}
+function saveSolved(){try{localStorage.setItem('hammingBalls.solved',JSON.stringify(solved))}catch(e){}}
+function pzKey(){return `${PZ.n}-${PZ.r}`}
+function pzLevelList(){const el=$('#pzLevels');el.innerHTML='';LEVELS.forEach((L,i)=>{const b=document.createElement('button');b.className='btn'+(!PZ.custom&&PZ.lvl===i?' on':'');
+  const done=solved[`${L.n}-${L.r}`];b.innerHTML=`${done?'<span class="ok">✓</span>':'○'} ${i+1}. ${L.title} <span class="dim">· ${L.n} bits, r=${L.r}</span>`;b.onclick=()=>pzLoad(i);el.appendChild(b)})}
+function pzLoad(i){const L=LEVELS[i];Object.assign(PZ,{lvl:i,n:L.n,r:L.r,best:L.best,custom:false,assisted:false,centers:[],hover:-1,title:`${i+1}. ${L.title}`,note:L.note});pzBuild()}
+function pzLoadCustom(n,r){const g=pzGreedyCount(n,r);Object.assign(PZ,{n,r,best:0,custom:true,assisted:false,centers:[],hover:-1,title:`Free play · ${n} bits, r=${r}`,note:`Greedy (in order) finds ${g}. Can you beat it?`});pzBuild()}
+function pzGreedyCount(n,r){const c=[];for(let x=0;x<(1<<n);x++)if(c.every(y=>hd(x,y)>2*r))c.push(x);return c.length}
+function pzBuild(){
+  const n=PZ.n,rb=n>>1,cb=n-rb,R=1<<rb,Cc=1<<cb;const g=$('#pzGrid');g.innerHTML='';
+  const minw=n<=5?62:n<=7?50:n<=8?44:40;g.style.gridTemplateColumns=`auto repeat(${Cc},minmax(${minw}px,1fr))`;
+  const fs=n<=5?14:n<=7?12:11;
+  g.appendChild(Object.assign(document.createElement('div'),{className:'hdr'}));
+  for(let c=0;c<Cc;c++){const h=document.createElement('div');h.className='hdr';h.textContent='…'+bstr(gray(c),cb);g.appendChild(h)}
+  PZ.tiles=new Array(1<<n);
+  for(let r=0;r<R;r++){const h=document.createElement('div');h.className='hdr';h.style.paddingRight='4px';h.textContent=rb?bstr(gray(r),rb)+'…':'';g.appendChild(h);
+    for(let c=0;c<Cc;c++){const x=(gray(r)<<cb)|gray(c);const t=document.createElement('div');t.className='tile';t.style.fontSize=fs+'px';t.textContent=bstr(x,n);
+      t.onmouseenter=()=>{PZ.hover=x;pzRender()};t.onclick=()=>pzToggle(x);PZ.tiles[x]=t;g.appendChild(t)}}
+  g.onmouseleave=()=>{PZ.hover=-1;pzRender()};
+  $('#pzTitle').textContent=PZ.title;$('#pzNote').textContent=PZ.note;document.querySelectorAll('.pzr').forEach(e=>e.textContent=PZ.r);
+  pzLevelList();pzRender();
+}
+function pzLegal(x){return PZ.centers.every(c=>hd(c,x)>2*PZ.r)}
+function pzToggle(x){const i=PZ.centers.indexOf(x);if(i>=0)PZ.centers.splice(i,1);else PZ.centers.push(x);pzRender()}
+function pzAnalyze(){const N=1<<PZ.n;const cover=Array.from({length:N},()=>[]);PZ.centers.forEach((c,i)=>{for(let x=0;x<N;x++)if(hd(c,x)<=PZ.r)cover[x].push(i)});return cover}
+function pzRender(){
+  if(!PZ.tiles.length)return;const n=PZ.n,N=1<<n,r=PZ.r;const cover=pzAnalyze();
+  const hv=PZ.hover,hvIsC=PZ.centers.includes(hv);const hvBad=hv>=0&&!hvIsC&&!pzLegal(hv);
+  let covered=0,ovl=0,legalLeft=0;
+  for(let x=0;x<N;x++){const t=PZ.tiles[x],cv=cover[x],ci=PZ.centers.indexOf(x);let cls='tile';t.style.background='';t.style.borderColor='';t.style.color='';
+    if(cv.length)covered++;if(cv.length>1)ovl++;
+    if(ci>=0){cls+=' ctr';t.style.background=col(ci,.92);t.style.borderColor=col(ci);t.style.color='#0a0d14';if(cv.length>1)cls+=' clash'}
+    else if(cv.length===1){t.style.background=col(cv[0],.2);t.style.borderColor=col(cv[0],.55);t.style.color=col(cv[0])}
+    else if(cv.length>1)cls+=' ovl';
+    if(hv>=0&&hd(hv,x)<=r)cls+=hvBad?' pvbad':' pv';
+    const lg=ci<0&&pzLegal(x);if(lg)legalLeft++;
+    if(PZ.showLegal&&lg)cls+=' legal';
+    t.className=cls}
+  let dmin=Infinity;for(let i=0;i<PZ.centers.length;i++)for(let j=i+1;j<PZ.centers.length;j++)dmin=Math.min(dmin,hd(PZ.centers[i],PZ.centers[j]));
+  const V=Number(ballBig(n,r)),bound=Math.floor(N/V),k=PZ.centers.length;
+  $('#pzStats').innerHTML=[
+    ['Balls placed',`${k}${PZ.best?` / ${PZ.best}`:''}`],
+    ['Strings covered',`${covered} / ${N}`],
+    ['Overlapping strings',`<span class="${ovl?'no':''}">${ovl}</span>`],
+    ['Closest two centers',k>1?`${dmin} bits <span class="${dmin>=2*r+1?'ok':'no'}">(need ≥ ${2*r+1})</span>`:'—'],
+    ['Ball size',`${V}`],
+    ['Hamming bound',`≤ ${bound} <span class="dim">(${N} ÷ ${V})</span>`],
+    ['Free spots left',`${legalLeft}`]
+  ].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('');
+  const m=$('#pzMsg');m.className='';
+  if(ovl){m.className='warn';m.innerHTML=`⚠ Balls overlap on <b>${ovl}</b> string${ovl>1?'s':''}. A string inside two balls could have come from either center, so a receiver couldn't decode it. Centers need to be at least <b>${2*r+1}</b> bits apart.`}
+  else if(PZ.best&&k>=PZ.best){m.className='win';const perfect=covered===N;
+    m.innerHTML=`🏆 <b>Solved!</b> ${k} balls, no overlaps.`+(perfect?` <b>Perfect packing</b>: every one of the ${N} strings is in exactly one ball, with no gaps.`:` There are ${N-covered} uncovered strings, and that's still the best anyone can do here. A perfect packing is impossible for these sizes.`)+(n===7&&r===1?` You've rebuilt a <b>Hamming (7,4) code</b> (or a twin of it): 16 codewords = 4 bits of message in every 7 sent. Try it in the Noisy Channel.`:'');
+    if(PZ.assisted)m.innerHTML+=` <span class="dim">(Greedy placed these, so no ✓. Clear the board and find it yourself!)</span>`;
+    else if(!solved[pzKey()]){solved[pzKey()]=true;saveSolved();pzLevelList()}}
+  else if(k>0&&legalLeft===0){m.className='warn';m.innerHTML=`🧱 <b>Packed solid.</b> No room for another ball, but you have ${k}${PZ.best?` and the record is ${PZ.best}`:''}. Where you put early balls decides how much room is left. Undo a few and try spacing them differently.`}
+  else m.innerHTML=k?`${k} ball${k>1?'s':''} placed, ${legalLeft} spot${legalLeft===1?'':'s'} still free. ${PZ.best?`Goal: ${PZ.best}.`:''}`:`Click any string to place the first ball. Hover over a string to preview its ball: green dashes mean it fits, red means it would overlap.`;
+  if(PZ.custom&&k&&!ovl&&!PZ.assisted){const key='rec-'+pzKey();if(!solved[key]||k>solved[key]){solved[key]=k;saveSolved()}m.innerHTML+=` <span class="dim">Your best here: ${solved[key]}.</span>`}
+  $('#pzLegal').classList.toggle('on',PZ.showLegal);
+}
+function pzGreedy(random){const N=1<<PZ.n;const order=[...Array(N).keys()];if(random)shuffle(order);PZ.centers=[];PZ.assisted=true;for(const x of order)if(pzLegal(x))PZ.centers.push(x);pzRender()}
+(function pzInit(){
+  const cn=$('#pzCn'),cr=$('#pzCr');for(let n=3;n<=9;n++)cn.add(new Option(n,n));for(let r=1;r<=3;r++)cr.add(new Option(r,r));cn.value=6;
+  $('#pzCgo').onclick=()=>{const n=+cn.value,r=+cr.value;if(2*r+1>n){alert('Radius too big: a ball would cover more than half the space.');return}pzLoadCustom(n,r)};
+  $('#pzUndo').onclick=()=>{PZ.centers.pop();pzRender()};
+  $('#pzClear').onclick=()=>{PZ.centers=[];PZ.assisted=false;pzRender()};
+  $('#pzLegal').onclick=()=>{PZ.showLegal=!PZ.showLegal;pzRender()};
+  $('#pzGreedy').onclick=()=>pzGreedy(false);$('#pzRgreedy').onclick=()=>pzGreedy(true);
+  $('#pzSend').onclick=()=>{const cover=pzAnalyze();if(PZ.centers.length<2){alert('Place at least 2 balls first.');return}
+    if(cover.some(c=>c.length>1)){alert('Fix the overlaps first: overlapping balls make an ambiguous code.');return}
+    NC.custom=makeBook(`Your packing · ${PZ.n} bits, ${PZ.centers.length} codewords`,PZ.n,PZ.centers.slice());NC.bookKey='custom';NC.sent=NC.custom.words[0];NC.recv=NC.sent;showTab('nc')};
+  pzLoad(0);
+})();
+
+/* ================= 3. NOISY CHANNEL ================= */
+function makeBook(name,n,words){let dmin=Infinity;for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++)dmin=Math.min(dmin,hd(words[i],words[j]));
+  return {name,n,words,dmin,r:Math.floor((dmin-1)/2),k:Math.log2(words.length)}}
+const HAM74=[];for(let d=0;d<16;d++){const a=d>>3&1,b=d>>2&1,c=d>>1&1,e=d&1;const v=[a,b,c,e,a^b^e,a^c^e,b^c^e];HAM74.push(v.reduce((s,t)=>s*2+t,0))}
+const NC={bookKey:'ham74',sent:HAM74[0],recv:HAM74[0],custom:null};
+function ncBooks(){const b={rep3:makeBook('Repetition ×3 · 1 message bit',3,[0,7]),rep5:makeBook('Repetition ×5 · 1 message bit',5,[0,31]),ham74:makeBook('Hamming (7,4) · 4 message bits',7,HAM74)};if(NC.custom)b.custom=NC.custom;return b}
+function ncRenderAll(){
+  const books=ncBooks();const sel=$('#ncBook');sel.innerHTML='';for(const k in books)sel.add(new Option(books[k].name,k));
+  if(!books[NC.bookKey])NC.bookKey='ham74';sel.value=NC.bookKey;const B=books[NC.bookKey];
+  if(!B.words.includes(NC.sent)){NC.sent=B.words[0];NC.recv=NC.sent}
+  $('#ncBookInfo').innerHTML=`${B.words.length} codewords of ${B.n} bits · closest pair is <b>${B.dmin}</b> apart → balls of radius <b>${B.r}</b> fit without overlap → fixes any <b>${B.r}</b> flip${B.r===1?'':'s'}. Carries ${B.k%1?B.k.toFixed(2):B.k} bit${B.k===1?'':'s'} of message per ${B.n} sent.`;
+  $('#ncWords').innerHTML=B.words.map((w,i)=>`<button class="chip ${w===NC.sent?'on':''}" data-w="${w}" style="${w===NC.sent?`background:${col(i)};border-color:${col(i)}`:`border-color:${col(i,.5)}`}">${bstr(w,B.n)}</button>`).join('');
+  document.querySelectorAll('#ncWords .chip').forEach(c=>c.onclick=()=>{NC.sent=+c.dataset.w;NC.recv=NC.sent;ncRenderAll()});
+  const row=(x,click)=>{let s='';for(let j=0;j<B.n;j++){const i=B.n-1-j;const f=((x^NC.sent)>>i)&1;s+=`<div class="bit ${click?'click':''} ${click&&f?'flip':''}" data-i="${i}">${(x>>i)&1}</div>`}return s};
+  $('#ncSent').innerHTML=row(NC.sent,false);$('#ncRecv').innerHTML=row(NC.recv,true);
+  document.querySelectorAll('#ncRecv .bit').forEach(b=>b.onclick=()=>{NC.recv^=1<<+b.dataset.i;ncRenderAll()});
+  const ds=B.words.map((w,i)=>({w,i,d:hd(w,NC.recv)})).sort((a,b)=>a.d-b.d);const md=ds[0].d;const nearest=ds.filter(o=>o.d===md);
+  $('#ncDec').innerHTML=ds.slice(0,12).map(o=>`<div class="${o.d===md?'best':''}">${o.d===md?'▶ ':''}${bitsHTML(o.w,B.n,NC.recv)}${o.w===NC.sent?' <span class="dim small">(sent)</span>':''}</div><div class="mono ${o.d===md?'best':''}">${o.d}</div>`).join('')+(ds.length>12?`<div class="dim small">…${ds.length-12} more</div><div></div>`:'');
+  const flips=hd(NC.sent,NC.recv);const v=$('#ncVerdict');let msg,colr;
+  if(flips===0){msg='No noise yet. Click bits in the received row, or use the ⚡ buttons.';colr='var(--line)'}
+  else if(nearest.length>1){msg=`⚠ <b>Ambiguous.</b> ${flips} flip${flips>1?'s':''} left the string the same distance (${md}) from ${nearest.length} codewords. It sits in a gap between balls, so the receiver knows something went wrong but can't tell what was sent.`;colr='var(--warn)'}
+  else if(nearest[0].w===NC.sent){msg=flips<=B.r?`✓ <b>Corrected!</b> ${flips} flip${flips>1?'s':''} kept the string inside the sent codeword's ball (radius ${B.r}), so the decoder snapped it back.`:`✓ <b>Lucky save.</b> ${flips} flips is more than the guaranteed ${B.r}, but the string still landed closest to the right codeword. Gaps in the packing helped.`;colr='var(--good)'}
+  else{msg=`✗ <b>Decoded wrong.</b> ${flips} flip${flips>1?'s':''} pushed the string into a different codeword's ball. The receiver confidently reads ${bitsHTML(nearest[0].w,B.n)}, which was not sent. That's why bigger balls (wider spacing) protect against more noise.`;colr='var(--bad)'}
+  v.innerHTML=msg;v.style.borderColor=colr;
+}
+(function ncInit(){
+  $('#ncBook').onchange=e=>{NC.bookKey=e.target.value;NC.sent=-1;ncRenderAll()};
+  document.querySelectorAll('[data-flip]').forEach(b=>b.onclick=()=>{const B=ncBooks()[NC.bookKey];const k=+b.dataset.flip;NC.recv=NC.sent;shuffle([...Array(B.n).keys()]).slice(0,k).forEach(i=>NC.recv^=1<<i);ncRenderAll()});
+  $('#ncReset').onclick=()=>{NC.recv=NC.sent;ncRenderAll()};
+  $('#ncRandom').onclick=()=>{const B=ncBooks()[NC.bookKey];NC.sent=B.words[Math.floor(Math.random()*B.words.length)];NC.recv=NC.sent;ncRenderAll()};
+})();
+/* --- message transmission --- */
+const SCHEMES=[
+ {key:'raw',name:'No code',rate:'8 bits/char',color:'#8a97b2'},
+ {key:'rep3',name:'Repeat ×3',rate:'24 bits/char',color:'#ffd166'},
+ {key:'rep5',name:'Repeat ×5',rate:'40 bits/char',color:'#ff6bd6'},
+ {key:'ham',name:'Hamming (7,4)',rate:'14 bits/char',color:'#4fd1ff'}];
+const noisy=(bit,p)=>Math.random()<p?bit^1:bit;
+function sendByte(byte,key,p,st){
+  const bits=[];for(let i=7;i>=0;i--)bits.push(byte>>i&1);let out=[];
+  if(key==='raw'){out=bits.map(b=>{const o=noisy(b,p);st.sent++;if(o!==b)st.flips++;return o})}
+  else if(key==='rep3'||key==='rep5'){const m=key==='rep3'?3:5;out=bits.map(b=>{let ones=0;for(let k=0;k<m;k++){const o=noisy(b,p);st.sent++;if(o!==b)st.flips++;ones+=o}return ones>m/2?1:0})}
+  else{for(const nib of [byte>>4,byte&15]){const cw=HAM74[nib];let rx=cw;for(let i=0;i<7;i++)if(Math.random()<p){rx^=1<<i;st.flips++}st.sent+=7;
+      let bi=0,bd=99;HAM74.forEach((w,i)=>{const d=hd(w,rx);if(d<bd){bd=d;bi=i}});for(let i=3;i>=0;i--)out.push(bi>>i&1)}}
+  return out.reduce((s,b)=>s*2+b,0)}
+function msgSend(){
+  const txt=$('#msgText').value||' ';const bytes=Array.from(txt).map(c=>c.charCodeAt(0)&255);const p=+$('#msgP').value;
+  const show=b=>b>=32&&b<127?String.fromCharCode(b).replace(/&/,'&amp;').replace(/</,'&lt;'):'¿';
+  $('#msgRows').innerHTML=SCHEMES.map(S=>{const st={sent:0,flips:0};const out=bytes.map(b=>sendByte(b,S.key,p,st));let bad=0;
+    const html=out.map((b,i)=>{if(b!==bytes[i]){bad++;return `<span class="bad">${show(b)}</span>`}return show(b)}).join('');
+    return `<div class="msgrow"><div><b style="color:${S.color}">${S.name}</b><div class="small dim">${S.rate}</div></div>
+     <div><div class="txt">${html}</div><div class="small dim">${st.sent} bits sent · ${st.flips} flipped by noise · <span class="${bad?'no':'ok'}">${bad} wrong character${bad===1?'':'s'}</span></div></div></div>`}).join('');
+}
+function charErr(key,p){const q=1-p;
+  if(key==='raw')return 1-q**8;
+  if(key==='rep3'||key==='rep5'){const m=key==='rep3'?3:5;let e=0;for(let k=Math.ceil((m+1)/2);k<=m;k++)e+=C(m,k)*p**k*q**(m-k);return 1-(1-e)**8}
+  const ok=q**7+7*p*q**6;return 1-ok*ok}
+function msgChart(){const cv=$('#msgChart');if(!cv.offsetParent)return;const {ctx,w,h}=fitCanvas(cv);ctx.clearRect(0,0,w,h);
+  const L=44,R=12,T=12,B=30,pw=w-L-R,ph=h-T-B,pmax=.3;const X=p=>L+p/pmax*pw,Y=v=>T+(1-v)*ph;
+  ctx.font='11px "Space Mono", monospace';ctx.fillStyle='#8a97b2';ctx.strokeStyle='#26324a';ctx.lineWidth=1;
+  for(let v=0;v<=1;v+=.25){ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(w-R,Y(v));ctx.stroke();ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(Math.round(v*100)+'%',L-6,Y(v))}
+  for(let p=0;p<=pmax+1e-9;p+=.05){ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(Math.round(p*100)+'%',X(p),h-B+8)}
+  SCHEMES.forEach(S=>{ctx.strokeStyle=S.color;ctx.lineWidth=2.5;ctx.shadowColor=S.color;ctx.shadowBlur=6;ctx.beginPath();for(let i=0;i<=150;i++){const p=pmax*i/150;const y=Y(charErr(S.key,p));i?ctx.lineTo(X(p),y):ctx.moveTo(X(p),y)}ctx.stroke();ctx.shadowBlur=0});
+  const p=+$('#msgP').value;ctx.strokeStyle='#ffd166';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(p),T);ctx.lineTo(X(p),h-B);ctx.stroke();ctx.setLineDash([]);
+  let ly=T+6;ctx.textAlign='left';ctx.textBaseline='middle';SCHEMES.forEach(S=>{const v=charErr(S.key,p);ctx.fillStyle=S.color;ctx.fillRect(L+10,ly-2,14,4);ctx.fillText(`${S.name}: ${(v*100).toFixed(1)}%`,L+30,ly);ly+=16})}
+(function msgInit(){let timer=null;
+  $('#msgGo').onclick=msgSend;
+  $('#msgP').oninput=e=>{$('#msgPv').textContent=(e.target.value*100).toFixed(1)+'%';msgChart()};
+  $('#msgText').onkeydown=e=>{if(e.key==='Enter')msgSend()};
+  $('#msgAuto').onchange=e=>{clearInterval(timer);if(e.target.checked){msgSend();timer=setInterval(msgSend,1200)}};
+  msgSend();
+})();
+
+/* ================= 4. SCALE UP ================= */
+const PRESETS=[
+ {n:5,r:1,t:'The passage: 5 bits, radius 1'},
+ {n:1000,r:2,t:'The passage: 1000 bits, radius 2'},
+ {n:7,r:1,t:'Hamming code (perfect)'},
+ {n:23,r:3,t:'Binary Golay code (perfect)'},
+ {n:90,r:2,t:'The impostor: looks perfect, isn\'t'},
+ {n:255,r:1,t:'Big Hamming code (perfect)'},
+ {n:1000,r:20,t:'1000 bits, radius 20'}];
+function perfectInfo(n,r,V){const pow2=(V&(V-1n))===0n;
+  if(r===0)return {s:'trivial',e:'Radius 0: every string is its own codeword and nothing gets corrected.'};
+  if(n===2*r+1)return {s:'yes',e:'Perfect: the repetition code (all 0s and all 1s). Its two balls each fill exactly half the space.'};
+  if(r===1&&((n+1)&n)===0)return {s:'yes',e:`Perfect: a Hamming code. 2<sup>${n}</sup> ÷ ${n+1} balls fill the space exactly.`};
+  if(n===23&&r===3)return {s:'yes',e:'Perfect: the binary Golay code, 4096 balls of 2048 strings each. Voyager used its cousin to send photos home.'};
+  if(pow2)return {s:'no!',e:'The ball size is a power of 2, so the numbers allow a perfect packing, but none exists. Tietäväinen and van Lint proved (1973) that the only perfect binary codes are the ones above.'};
+  return {s:'no',e:'The ball size isn\'t a power of 2, so the balls can\'t fill the space exactly. Some strings will always be left over.'}}
+function scRender(){
+  let n=Math.max(1,Math.min(5000,Math.round(+$('#scN').value||1)));let r=Math.min(+$('#scR').value,n);
+  $('#scR').max=Math.min(40,n);$('#scRv').textContent=r;$('#scNs').value=Math.min(n,2000);
+  const total=1n<<BigInt(n),V=ballBig(n,r),lv=log2Big(V);const hamBits=n-lv;
+  const V2=ballBig(n,2*r),gvBits=Math.max(0,n-log2Big(V2));const P=perfectInfo(n,r,V);
+  const terms=[];for(let k=0;k<=Math.min(r,4);k++)terms.push(commas(binomBig(n,k).toString()));
+  const frac=lv-n;
+  const cards=[
+   ['Strings in the space',`2<sup>${n}</sup>`,`= ${fmtBig(total)} strings. Each one is a corner of a ${n}-dimensional cube.`],
+   ['Ball size V(n, r)',fmtBig(V),`${terms.join(' + ')}${r>4?' + …':''}. That's the center, plus ${n} one-flip neighbors${r>=2?`, plus ${commas(binomBig(n,2).toString())} two-flip neighbors`:''}${r>2?', …':''}.`],
+   ['One ball fills',frac>-12?`${(Math.pow(2,frac)*100).toPrecision(3)}%`:`2<sup>${frac.toFixed(1)}</sup>`,'of the whole space.'],
+   ['Hamming bound (at most)',`2<sup>${hamBits.toFixed(2)}</sup> balls`,`No packing can do better than 2<sup>n</sup> ÷ V, so at most <b>${hamBits.toFixed(2)}</b> message bits fit in every ${n} sent (rate ${(hamBits/n*100).toFixed(1)}%). The other ${lv.toFixed(2)} bits pay for error correction.`],
+   ['Gilbert–Varshamov (at least)',gvBits>0?`2<sup>${gvBits.toFixed(2)}</sup> balls`:'—',gvBits>0?`A packing at least this good is guaranteed to exist: <b>${gvBits.toFixed(2)}</b> message bits per ${n} (rate ${(gvBits/n*100).toFixed(1)}%). Keep adding centers anywhere that's still ≥ 2r+1 away from all the others, and you can't get stuck before this point.`:'The guarantee is empty for these sizes.'],
+   ['Perfect packing?',P.s,P.e]];
+  $('#scCards').innerHTML=cards.map(([k,v,e])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="e">${e}</div></div>`).join('');
+  scChart();
+}
+function scChart(){const cv=$('#scChart');if(!cv.offsetParent)return;const {ctx,w,h}=fitCanvas(cv);ctx.clearRect(0,0,w,h);
+  const n=Math.max(1,Math.min(5000,Math.round(+$('#scN').value||1))),r=Math.min(+$('#scR').value,n);
+  const K=Math.min(n,Math.max(r+5,8));const vals=[];for(let k=0;k<=K;k++)vals.push(log2Big(binomBig(n,k))*Math.log10(2));
+  const mx=Math.max(1,...vals);const L=10,B=34,T=20,bw=(w-2*L)/(K+1);
+  ctx.font='11px "Space Mono", monospace';ctx.textAlign='center';
+  vals.forEach((v,k)=>{const bh=(h-T-B)*(v/mx);const x=L+k*bw+bw*.15,y=h-B-bh;const inB=k<=r;
+    ctx.fillStyle=inB?SHELL[Math.min(k,8)]:'#2a3550';ctx.shadowColor=inB?SHELL[Math.min(k,8)]:'transparent';ctx.shadowBlur=inB?10:0;ctx.fillRect(x,y,bw*.7,Math.max(bh,2));ctx.shadowBlur=0;
+    ctx.fillStyle='#8a97b2';ctx.textBaseline='top';ctx.fillText('d='+k,x+bw*.35,h-B+6);
+    ctx.textBaseline='bottom';ctx.fillStyle=inB?'#e6ecf7':'#56627d';ctx.fillText(v<4?String(Math.round(10**v)):`10^${v.toFixed(1)}`,x+bw*.35,y-3)});
+  ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#8a97b2';ctx.fillText('bright = inside the ball · dim = just outside',L,2)}
+(function scInit(){
+  $('#scN').oninput=scRender;$('#scNs').oninput=e=>{$('#scN').value=e.target.value;scRender()};$('#scR').oninput=scRender;
+  $('#scPresets').innerHTML=PRESETS.map((p,i)=>`<button class="btn" data-i="${i}" style="text-align:left">${p.t} <span class="dim">(${p.n}, ${p.r})</span></button>`).join('');
+  document.querySelectorAll('#scPresets .btn').forEach(b=>b.onclick=()=>{const p=PRESETS[+b.dataset.i];$('#scN').value=p.n;$('#scR').max=Math.min(40,p.n);$('#scR').value=p.r;scRender()});
+  scRender();
+})();
+</script>
+</body>
+</html>

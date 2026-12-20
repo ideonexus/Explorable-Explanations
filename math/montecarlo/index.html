@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monte Carlo chains</title>
+<meta name="claude:search" content="An explorable explanation of Monte Carlo simulation. Build chains of probabilistic events, run thousands of simulated worlds, compare estimates with exact answers, and nudge one variable to watch butterfly effects ripple downstream. Includes presets such as For Want of a Nail, a Mars mission and a trophic cascade, plus a dart-throwing estimate of pi. Casino-felt green with gold accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Monte Carlo casino felt: deep green ground, gold for "it happened", teal raises, red lowers */
+:root{color-scheme:dark;--bg:#0a1d17;--felt:#0f2c25;--panel:#133830;--panel2:#18443a;--line:#2c5e4f;--ink:#f3ecd9;--dim:#a6bab0;--gold:#eab84e;--red:#ec6a54;--teal:#5fd3c0;--mono:'DM Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h3{font-size:17px;margin-bottom:8px;color:var(--gold)}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,input[type=number],input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}
+button.go{background:var(--gold);color:#1b1405;border-color:var(--gold);font-weight:700}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+input[type=range]{accent-color:var(--gold);min-height:32px}
+.num,output,td.n{font-family:var(--mono)}
+.panel{background:var(--felt);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cap{font-size:13.5px;color:var(--dim);margin:8px 0 0}
+canvas{display:block;width:100%}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:radial-gradient(ellipse at 20% 0%,#1d5144 0%,var(--felt) 55%,var(--bg) 100%);border-bottom:1px solid var(--line)}
+.hwrap{max-width:1320px;margin:auto;padding:20px 18px 0}
+header h1{font-size:clamp(30px,4.4vw,48px);letter-spacing:.01em}
+header h1 span{color:var(--gold)}
+header p{margin:6px 0 14px;color:var(--dim);max-width:70ch}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:var(--dim);text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;border:1px solid transparent;border-bottom:0;font-weight:500}
+nav a[aria-current]{background:var(--bg);color:var(--gold);border-color:var(--line)}
+main{max-width:1320px;margin:auto;padding:16px 18px 60px}
+</style>
+<header><div class="hwrap">
+<h1>Monte Carlo: <span>Chains of Chance</span></h1>
+<p>Roll the dice ten thousand times and count. Chain events together, run thousands of possible worlds, then nudge one link and watch the ripples travel.</p>
+<nav id="tabs"><a href="#lab">Chain lab</a><a href="#butterfly">Butterfly effects</a><a href="#darts">Darts at π</a><a href="#how">How it works</a></nav>
+</div></header>
+
+<main>
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:12px}
+.bar label{display:flex;flex-direction:column;font-size:13px;color:var(--dim);gap:3px}
+.bar .grp{display:flex;gap:6px;align-items:end}
+.note{background:var(--felt);border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 10px 10px 0;margin:0 0 12px;max-width:none}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start}
+@media(max-width:980px){.lab{grid-template-columns:minmax(0,1fr)}}
+.gwrap{background:repeating-radial-gradient(circle at 50% 50%,#0f2c25 0 2px,#10302a 2px 4px);border:1px solid var(--line);border-radius:14px;position:relative;touch-action:none}
+.headline{font-size:clamp(18px,2.2vw,24px);margin:14px 0;line-height:1.35}
+.headline b{color:var(--gold);font-family:var(--mono);font-weight:500}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-bottom:14px}
+#watchlog{font-family:var(--mono);font-size:13px;color:var(--dim);min-height:20px;margin-top:6px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:13px}
+td.ok{color:var(--teal)}td.bad{color:var(--red)}
+.scroll{overflow-x:auto}
+</style>
+<section id="lab" class="view">
+  <div class="bar">
+    <label>Preset<select id="preset"></select></label>
+    <label>Trials<select id="trials"><option>100</option><option>1000</option><option selected>10000</option><option>50000</option><option>200000</option></select></label>
+    <label>Seed<span class="grp"><input id="seed" type="number" value="42" style="width:96px"><button id="reseed" title="Pick a new random seed">New seed</button></span></label>
+    <label>Measure<select id="target"></select></label>
+    <label>Given (filter)<span class="grp"><select id="given"></select><select id="givenVal"><option value="1">happens</option><option value="0">doesn't</option></select></span></label>
+    <span class="grp"><button id="run" class="go">Run</button><button id="watch">Watch trials</button><button id="step">Step</button></span>
+    <label>Watch speed<input id="speed" type="range" min="0" max="100" value="35"></label>
+  </div>
+  <p id="note" class="note"></p>
+  <div class="lab">
+    <div>
+      <div class="gwrap"><canvas id="graph" height="360"></canvas></div>
+      <div id="watchlog"></div>
+      <div class="headline" id="headline"></div>
+      <div class="two">
+        <div class="panel"><h3>Convergence</h3><canvas id="conv" height="230"></canvas><p class="cap">The running estimate after each trial (gold), its 95% band (shaded) and the exact answer (dashed). The band narrows like 1/√N: four times the trials buys half the error.</p></div>
+        <div class="panel"><h3 id="histTitle">Outcome distribution</h3><canvas id="hist" height="230"></canvas><p class="cap" id="histcap"></p></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px"><h3>Every trial, one column</h3><canvas id="trace" height="200"></canvas><p class="cap">Each column is one simulated world; gold squares are events that happened. Faded columns were thrown away by the “given” filter.</p></div>
+      <div class="panel"><h3>Estimate vs exact</h3><div class="scroll"><table id="tbl"></table></div><p class="cap" id="tblcap"></p></div>
+    </div>
+    <style>
+    aside.ed{background:var(--felt);border:1px solid var(--line);border-radius:14px;padding:14px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+    @media(max-width:980px){aside.ed{position:static;max-height:none}}
+    .edtop{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+    .edtop input{flex:1 1 100%}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+    .card.flash{border-color:var(--teal);box-shadow:0 0 0 2px #5fd3c044}
+    .card.tgt{border-color:var(--gold)}
+    .crow{display:flex;gap:6px;align-items:center}
+    .crow input[type=text]{flex:1;font-weight:700}
+    .crow button{min-width:40px;padding:4px}
+    .card label{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--dim);margin-top:8px}
+    .card label input[type=range]{flex:1}
+    .card input[type=number]{width:80px;min-height:36px}
+    .inf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px;align-items:center;background:var(--panel2);border-radius:9px;padding:7px;margin-top:7px;font-size:13.5px}
+    .inf select,.inf input{min-height:36px;padding:4px 6px;font-size:14px}
+    .inf .r2{grid-column:1/-1;display:flex;gap:5px;align-items:center}
+    .inf .r2 select{flex:1}
+    .small{font-size:13px;color:var(--dim);margin:6px 0 0}
+    .addinf{margin-top:8px;width:100%;background:transparent;border-style:dashed}
+    #addNode{width:100%;border-style:dashed}
+    </style>
+    <aside class="ed">
+      <div class="edtop">
+        <input id="mname" type="text" aria-label="Chain name">
+        <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="save">Save</button>
+        <button id="forget" hidden>Forget saved</button>
+        <button id="json">Import / export</button>
+        <button id="relayout">Tidy layout</button>
+      </div>
+      <p class="small" style="margin:0 0 10px">Variables run top to bottom. Each can be pushed up or down by anything above it. Drag nodes on the board to rearrange; click one to edit it.</p>
+      <div id="cards"></div>
+      <button id="addNode">+ Add variable</button>
+    </aside>
+  </div>
+</section>
+
+<style>
+.cas{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 7.5em;gap:4px 10px;align-items:center;font-size:14px}
+.cas .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cas .trk{position:relative;height:20px;background:var(--panel2);border-radius:5px}
+.cas .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--dim)}
+.cas .b{position:absolute;top:3px;bottom:3px;border-radius:3px}
+.cas .v{font-family:var(--mono);font-size:13px;text-align:right}
+.tor{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 9em;gap:6px 10px;align-items:center;font-size:14px}
+.tor .trk{position:relative;height:22px;background:var(--panel2);border-radius:5px}
+.tor .rng{position:absolute;top:4px;bottom:4px;background:linear-gradient(90deg,var(--red),var(--teal));border-radius:3px;opacity:.85}
+.tor .base{position:absolute;top:0;bottom:0;width:2px;background:var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--dim);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+<section id="butterfly" class="view" hidden>
+  <div class="bar">
+    <label>Nudge this variable<select id="bnode"></select></label>
+    <label>How<select id="bmode"><option value="shift">shift its chance by…</option><option value="force1">force it to always happen</option><option value="force0">force it to never happen</option></select></label>
+    <label id="bdl">Shift <output id="bdo" class="num">+5 pts</output><input id="bdelta" type="range" min="-50" max="50" step="1" value="5"></label>
+    <label>Show trials<select id="bshow"><option value="any">where anything changed</option><option value="target">where the measured event flipped</option><option value="first">in order</option></select></label>
+  </div>
+  <div class="headline" id="bhead"></div>
+  <div class="gwrap"><canvas id="bgraph" height="360"></canvas></div>
+  <p class="cap">Both worlds use the <em>same</em> random numbers for every trial (the seed). The only difference is your nudge, so every change you see downstream was caused by it. This trick is called common random numbers.</p>
+  <div class="two" style="margin-top:14px">
+    <div class="panel"><h3>The cascade</h3><div id="cascade"></div><p class="cap">Change in each variable's chance, from the original world to the nudged one. Bars are drawn on a ±25-point scale.</p></div>
+    <div class="panel"><h3>Twin worlds, trial by trial</h3><canvas id="flip" height="220"></canvas>
+      <div class="legend"><span><i style="background:var(--teal)"></i>now happens</span><span><i style="background:var(--red)"></i>no longer happens</span><span><i style="background:#eab84e55"></i>happens in both</span></div></div>
+  </div>
+  <div class="panel">
+    <div class="bar" style="margin:0 0 8px;justify-content:space-between"><h3 style="margin:0">Which link matters most?</h3>
+      <label>Test<select id="smode"><option value="force">each variable forced on vs off</option><option value="shift">each variable ±10 points</option></select></label></div>
+    <div id="tornado"></div>
+    <p class="cap" id="torcap"></p>
+  </div>
+</section>
+
+<style>
+.darts{display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.darts{grid-template-columns:minmax(0,1fr)}}
+.big{font-family:var(--mono);font-size:clamp(36px,6vw,58px);color:var(--gold);line-height:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.stats div{background:var(--panel);border-radius:10px;padding:10px}
+.stats b{display:block;font-family:var(--mono);font-size:20px;font-weight:500}
+.stats span{font-size:13px;color:var(--dim)}
+</style>
+<section id="darts" class="view" hidden>
+  <div class="darts">
+    <div class="gwrap" style="padding:10px"><canvas id="board" height="460"></canvas></div>
+    <div>
+      <h2 style="font-size:28px">The oldest trick: throw darts to find π</h2>
+      <p>Throw darts at random into a square. A quarter circle fills π/4 of it, so the share of darts that land inside, times four, estimates π. No geometry needed, just counting.</p>
+      <div class="bar"><button id="d1">+1 dart</button><button id="d100">+100</button><button id="d10k">+10,000</button><button id="drain" class="go">Make it rain</button><button id="dreset">Reset</button></div>
+      <div class="big" id="dpi">—</div>
+      <div class="stats"><div><b id="dn">0</b><span>darts thrown</span></div><div><b id="din">0</b><span>landed inside</span></div><div><b id="derr">—</b><span>off from π by</span></div><div><b id="dexp">—</b><span>typical error at this N</span></div></div>
+      <div class="panel"><h3>Error shrinks like 1/√N</h3><canvas id="derrc" height="220"></canvas><p class="cap">Both axes are logarithmic. The gold trace is your actual error; the dashed line is the typical error, 1.64/√N. The trace bounces around the line but follows its slope down. Each extra digit of π costs a hundred times more darts.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.how .panel p{margin:.4em 0}
+.how code{font-family:var(--mono);color:var(--gold)}
+</style>
+<section id="how" class="view" hidden>
+  <div class="how">
+    <div class="panel"><h3>What a Monte Carlo simulation is</h3><p>When a question is about chance and the exact math is hard, you can play the situation out many times with random numbers and count how often each outcome happens. The fraction you count approaches the true probability as the number of trials grows. The method was named in the 1940s by Stanisław Ulam and John von Neumann, after the Monte Carlo casino.</p></div>
+    <div class="panel"><h3>Why more trials help, slowly</h3><p>An estimate from N trials has a standard error of about √(p(1−p)/N). Error shrinks with the square root of N: 100× the work buys 10× the precision. That is why rare events (p near 0) need huge numbers of trials before the estimate settles.</p></div>
+    <div class="panel"><h3>How a chain works</h3><p>Each variable is a yes/no event with a base chance. Influences adjust that chance in a trial depending on what happened upstream, applied in order:</p><p><code>add</code> moves it by points (+30 pts: 10% → 40%). <code>multiply</code> scales it (×0.5: 40% → 20%). <code>set to</code> overrides it (=90%). Results are kept between 0% and 100% after each step.</p><p>Use “set to 0% if X doesn't happen” on several parents to make an AND gate, and “set to 100% if X happens” to make an OR gate (see the coin preset).</p></div>
+    <div class="panel"><h3>Exact answers, for checking</h3><p>With up to 16 variables the lab also works out the exact probabilities by walking every one of the 2ⁿ branches of the chain. The table shows how far each estimate sits from the truth in standard errors; about 95% of rows should land within ±1.96.</p></div>
+    <div class="panel"><h3>“Given”: throwing trials away</h3><p>Choose a variable under “Given” and the lab keeps only the worlds where it came out that way, then measures inside them. This is rejection sampling, the simplest way to estimate a conditional probability like P(spam | flagged). The cost: rare conditions leave you few trials, so the band widens.</p></div>
+    <div class="panel"><h3>Butterfly effects</h3><p>In a chain, a small change near the top can be amplified, muffled or reversed further down. The Butterfly tab runs two worlds side by side with identical random numbers, so you can point at the exact trials where a single extra loose nail cost the kingdom. Usually the nudge changes only a few trials, but the ones it changes cascade.</p></div>
+    <div class="panel"><h3>Seeds and repeatability</h3><p>The random numbers come from a seeded generator. The same seed gives the same worlds every time, which makes experiments repeatable. Change the seed to see how much your estimate wobbles from run to run.</p></div>
+    <div class="panel"><h3>Ideas to try</h3><p>Run the coin preset with 100 trials, then 200,000, and compare the error column. In the spam preset, lower “Email is spam” to 2% and see how many flagged emails are really spam. In the Mars mission, find the single variable that most affects a safe landing.</p></div>
+  </div>
+</section>
+</main>
+
+<style>
+#modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#modal[hidden]{display:none}
+#modal .panel{width:min(720px,100%);display:flex;flex-direction:column;gap:10px}
+#modal textarea{width:100%;height:46vh;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 var(--mono)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--gold);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10}
+#toast.on{opacity:1}
+</style>
+<div id="modal" hidden><div class="panel">
+  <h3>Import / export this chain</h3>
+  <p class="small" style="margin:0">Copy the text to keep or share the chain. Paste a chain here and press Load to bring one in.</p>
+  <textarea id="jtext" spellcheck="false"></textarea>
+  <div class="bar" style="margin:0"><button id="jcopy">Copy</button><button id="jload" class="go">Load</button><button id="jclose">Close</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const pct=(p,d=1)=>(p*100).toFixed(d)+'%';
+const fmtN=n=>n.toLocaleString('en-US');
+const MAXEX=16;
+const C={gold:'#eab84e',red:'#ec6a54',teal:'#5fd3c0',ink:'#f3ecd9',dim:'#a6bab0',line:'#2c5e4f',panel:'#133830',panel2:'#18443a',bg:'#0a1d17'};
+
+/* ---------- random numbers: a counter-based hash, so trial t / node i always gets the same number ---------- */
+function mix(x){x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;x=Math.imul(x,0x846ca68b);x^=x>>>16;return x>>>0}
+const trialHash=(seed,t)=>mix((mix((seed^0x9e3779b9)>>>0)+Math.imul(t,0x632be5ab))>>>0);
+const nodeKey=i=>Math.imul(i+1,0x9e3779b9)>>>0;
+const rnd=(ht,i)=>mix((ht^nodeKey(i))>>>0)/4294967296;
+
+/* ---------- presets (percent units here; converted on load) ---------- */
+const PRESETS=[
+ {key:'nail',name:'For Want of a Nail',target:'kingdom',nudge:['nail','force1',0],
+  note:'The proverb as a chain: nail → shoe → horse → rider → message → battle → kingdom. Each link is unlikely on its own, yet together they make a real path to ruin. Open the Butterfly tab to see what one loose nail does to the kingdom.',
+  nodes:[['nail','A nail works loose',10,0,[]],['shoe','The horseshoe is lost',2,0,[['nail',1,'set',60]]],['horse','The horse goes lame',3,0,[['shoe',1,'set',70]]],['rider','The rider is stranded',5,0,[['horse',1,'set',85]]],['msg','The message never arrives',4,0,[['rider',1,'set',90]]],['battle','The battle is lost',30,0,[['msg',1,'add',45]]],['kingdom','The kingdom falls',5,0,[['battle',1,'set',40]]]]},
+ {key:'coins',name:'Coins and logic gates',target:'all',nudge:['a','force1',0],
+  note:'Three fair coins. “All three heads” is an AND gate (set to 0% if any coin is tails), exactly 1/8. “At least one head” is an OR gate, exactly 7/8. Each head is worth 1, so the histogram is the binomial distribution.',
+  nodes:[['a','Coin A is heads',50,1,[]],['b','Coin B is heads',50,1,[]],['c','Coin C is heads',50,1,[]],['all','All three heads',100,0,[['a',0,'set',0],['b',0,'set',0],['c',0,'set',0]]],['any','At least one head',0,0,[['a',1,'set',100],['b',1,'set',100],['c',1,'set',100]]]]},
+ {key:'commute',name:'Monday morning commute',target:'grumpy',nudge:['alarm','shift',10],
+  note:'A failed alarm is rare, but it feeds oversleeping, a missed bus, skipped coffee and a bad mood. Values are minutes lost, so the histogram shows how a morning’s delays pile up.',
+  nodes:[['alarm','Alarm fails',8,0,[]],['over','Oversleep',10,20,[['alarm',1,'set',75]]],['rain','It rains',30,0,[]],['bus','Miss the bus',10,15,[['over',1,'add',55]]],['traffic','Heavy traffic',25,10,[['rain',1,'add',35]]],['late','Late to work',3,0,[['bus',1,'add',50],['traffic',1,'add',20]]],['coffee','Skip coffee',10,0,[['over',1,'add',60],['late',1,'add',20]]],['grumpy','Grumpy all day',10,0,[['coffee',1,'add',35],['late',1,'add',25],['rain',1,'add',5]]]]},
+ {key:'spam',name:'Spam filter and base rates',target:'spam',given:['flag',1],nudge:['sender','shift',-20],
+  note:'Measuring P(spam | flagged) by keeping only the trials where the filter fired. Even a decent filter flags plenty of honest mail when most mail is honest. Lower the base rate of spam and watch the answer drop.',
+  nodes:[['spam','Email is spam',20,0,[]],['free','Shouts “FREE!!!”',5,0,[['spam',1,'set',60]]],['links','Packed with links',10,0,[['spam',1,'set',70]]],['sender','Unknown sender',30,0,[['spam',1,'set',90]]],['flag','Filter flags it',1,0,[['free',1,'add',45],['links',1,'add',35],['sender',1,'add',15]]]]},
+ {key:'picnic',name:'Family picnic',target:'fun',nudge:['forecast','force1',0],
+  note:'A rainy forecast makes rain likelier but also makes you pack umbrellas, which halves the chance of cancelling. Influences can pull in opposite directions; the simulation sorts out the net effect.',
+  nodes:[['forecast','Forecast calls for rain',30,0,[]],['rain','It actually rains',8,0,[['forecast',1,'set',60]]],['umb','We pack umbrellas',10,0,[['forecast',1,'set',85]]],['restless','Kids get restless',25,0,[['rain',1,'add',30]]],['cancel','Picnic cancelled',2,0,[['rain',1,'add',55],['umb',1,'mul',0.5]]],['fun','A great day out',85,0,[['restless',1,'add',-20],['rain',1,'add',-15],['cancel',1,'set',10]]]]},
+ {key:'mars',name:'Mars mission',target:'land',nudge:['flare','force1',0],
+  note:'A solar flare can black out comms, which lets navigation drift, which can force an abort. Values are cost overruns in millions of dollars, so the histogram has the long right tail mission planners fear.',
+  nodes:[['launch','Launch anomaly',4,120,[]],['burn','Orbit-insertion burn runs short',5,40,[['launch',1,'add',25]]],['flare','Solar flare in transit',15,0,[]],['comms','Comms blackout',5,10,[['flare',1,'add',40]]],['drift','Navigation drift',6,25,[['comms',1,'add',30],['burn',1,'add',20]]],['power','Power system fault',5,60,[['flare',1,'add',15]]],['abort','Mission aborted',1,500,[['launch',1,'add',30],['drift',1,'add',25],['power',1,'add',30]]],['land','Safe landing on Mars',95,0,[['drift',1,'add',-20],['burn',1,'add',-10],['abort',1,'set',0]]]]},
+ {key:'eco',name:'Trophic cascade',target:'river',nudge:['wolves','force1',0],
+  note:'Inspired by the Yellowstone wolves story: predators shrink elk herds, willows recover, beavers return and rivers change shape. Force the wolves in or out and follow the ripple to the river.',
+  nodes:[['wolves','Wolves reintroduced',50,0,[]],['elk','Elk herds shrink',15,0,[['wolves',1,'add',60]]],['willow','Riverside willows recover',10,0,[['elk',1,'add',65]]],['beaver','Beavers return',5,0,[['willow',1,'add',60]]],['birds','Songbirds increase',20,0,[['willow',1,'add',40]]],['ponds','Beaver ponds form',2,0,[['beaver',1,'set',80]]],['river','River channels stabilize',10,0,[['willow',1,'add',30],['ponds',1,'add',35]]]]},
+ {key:'supply',name:'Supply-chain dominoes',target:'layoffs',nudge:['storm','shift',10],
+  note:'One storm, one closed port, and the shortage travels through factories, prices and demand. Values are losses in millions.',
+  nodes:[['storm','Hurricane hits the port',10,0,[]],['port','Port closes',3,50,[['storm',1,'set',80]]],['chips','Chip shortage',10,0,[['port',1,'add',50]]],['factory','Factory pauses',5,120,[['chips',1,'add',50]]],['prices','Prices spike',10,0,[['factory',1,'add',40],['port',1,'add',20]]],['demand','Demand drops',10,80,[['prices',1,'add',30]]],['layoffs','Layoffs announced',3,0,[['demand',1,'add',30],['factory',1,'add',15]]]]},
+ {key:'blank',name:'Blank chain',target:'v1',note:'Start from scratch. Add variables with the button at the bottom of the editor; each new one is linked to the one above it.',
+  nodes:[['v1','First event',50,0,[]]]}
+];
+function fromPreset(P){
+  const toF=(op,v)=>op==='mul'?v:v/100;
+  return {name:P.name,key:P.key,note:P.note||'',target:P.target,given:P.given?{id:P.given[0],val:P.given[1]}:null,
+    nudge:P.nudge?{id:P.nudge[0],mode:P.nudge[1],v:P.nudge[2]/100}:null,
+    nodes:P.nodes.map(([id,name,p,value,inf])=>({id,name,p:p/100,value,inf:inf.map(([from,when,op,v])=>({from,when:!!when,op,v:toF(op,v)}))}))};
+}
+
+/* ---------- model ---------- */
+let M=fromPreset(PRESETS[0]);
+const S={N:10000,seed:42,tab:'lab',nudge:{id:'nail',mode:'shift',v:0.05},bshow:'any',smode:'force',speed:35};
+let R=null,B=null,sel=null;
+const idxOf=id=>M.nodes.findIndex(n=>n.id===id);
+const nodeById=id=>M.nodes.find(n=>n.id===id);
+function sanitize(){
+  M.nodes.forEach((n,i)=>{const before=n.inf.length;n.inf=n.inf.filter(f=>{const j=idxOf(f.from);return j>=0&&j<i});n._dropped=before-n.inf.length});
+  const dropped=M.nodes.reduce((a,n)=>a+(n._dropped||0),0);M.nodes.forEach(n=>delete n._dropped);
+  if(idxOf(M.target)<0)M.target=M.nodes.length?M.nodes[M.nodes.length-1].id:null;
+  if(M.given&&(idxOf(M.given.id)<0||M.given.id===M.target))M.given=null;
+  if(idxOf(S.nudge.id)<0||S.nudge.id===M.target)S.nudge.id=(M.nodes.find(n=>n.id!==M.target)||{}).id||null;
+  return dropped;
+}
+const countMode=()=>M.nodes.every(n=>!(+n.value));
+
+function compile(ov){
+  const ix=new Map(M.nodes.map((n,i)=>[n.id,i])),cm=countMode();
+  return M.nodes.map((n,i)=>{
+    const c={base:clamp(+n.p||0),val:cm?1:(+n.value||0),infs:[],shift:0,force:-1};
+    for(const f of n.inf){const j=ix.get(f.from);if(j!==undefined&&j<i)c.infs.push({j,w:f.when?1:0,op:f.op,v:+f.v||0})}
+    if(ov&&ov.id===n.id){if(ov.mode==='shift')c.shift=ov.v;else if(ov.mode==='force1')c.force=1;else if(ov.mode==='force0')c.force=0}
+    return c});
+}
+function pOf(c,st){
+  if(c.force>=0)return c.force;
+  let p=c.base;
+  for(const f of c.infs)if(st[f.j]===f.w){p=f.op==='add'?p+f.v:f.op==='mul'?p*f.v:f.v;p=p<0?0:p>1?1:p}
+  if(c.shift){p+=c.shift;p=p<0?0:p>1?1:p}
+  return p;
+}
+function simulate(comp,N,seed){
+  const n=comp.length,st=new Uint8Array(N*n),tot=new Float64Array(N),cnt=new Float64Array(n),cur=new Uint8Array(n),keys=comp.map((_,i)=>nodeKey(i));
+  for(let t=0;t<N;t++){
+    const ht=trialHash(seed,t);let sum=0;
+    for(let i=0;i<n;i++){const o=mix((ht^keys[i])>>>0)/4294967296<pOf(comp[i],cur)?1:0;cur[i]=o;st[t*n+i]=o;if(o){cnt[i]++;sum+=comp[i].val}}
+    tot[t]=sum}
+  return {N,n,st,tot,cnt};
+}
+/* exact: walk every branch (2^n leaves at most) */
+function exact(comp,gi=-1,gv=1){
+  const n=comp.length;if(n>MAXEX||!n)return null;
+  const marg=new Float64Array(n),margG=new Float64Array(n),st=new Uint8Array(n),dist=new Map();let pG=0;
+  (function rec(i,pr,tot){
+    if(i===n){for(let k=0;k<n;k++)if(st[k])marg[k]+=pr;
+      if(gi<0||st[gi]===gv){pG+=pr;for(let k=0;k<n;k++)if(st[k])margG[k]+=pr;const key=Math.round(tot*1e6)/1e6;dist.set(key,(dist.get(key)||0)+pr)}return}
+    const p=pOf(comp[i],st);
+    if(p>0){st[i]=1;rec(i+1,pr*p,tot+comp[i].val)}
+    if(p<1){st[i]=0;rec(i+1,pr*(1-p),tot)}
+    st[i]=0;
+  })(0,1,0);
+  return {marg,margG,pG,dist};
+}
+
+function analyze(){
+  const comp=compile(null),n=comp.length;
+  if(!n){R=null;return}
+  const sim=simulate(comp,S.N,S.seed);
+  const ti=idxOf(M.target),gi=M.given?idxOf(M.given.id):-1,gv=M.given?M.given.val:1;
+  let kept=0;const cc=new Float64Array(n),conv=[];let next=1;
+  for(let t=0;t<S.N;t++){
+    if(gi<0||sim.st[t*n+gi]===gv){kept++;for(let i=0;i<n;i++)cc[i]+=sim.st[t*n+i]}
+    if(t+1===next||t===S.N-1){conv.push([t+1,kept,cc[ti]]);next=Math.max(next+1,Math.floor(next*1.03))}
+  }
+  R={comp,sim,n,ti,gi,gv,kept,cc,conv,ex:exact(comp,gi,gv)};
+}
+const est=i=>R.kept?R.cc[i]/R.kept:NaN;
+const exactOf=i=>R.ex?(R.gi<0?R.ex.marg[i]:(R.ex.pG>0?R.ex.margG[i]/R.ex.pG:NaN)):null;
+
+/* ---------- canvas helpers ---------- */
+function fit(cv){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||300,H=+cv.dataset.h||cv.height/(cv._dpr||1)||200;
+  cv.dataset.h=H;cv.style.height=H+'px';
+  if(cv.width!==Math.round(W*dpr)||cv._dpr!==dpr||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv._dpr=dpr}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);return {ctx,W,H};
+}
+function setH(cv,h){cv.dataset.h=h}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function wrap(ctx,text,maxW,maxLines){
+  const words=String(text).split(/\s+/),lines=[];let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width<=maxW)line=t;else{if(line)lines.push(line);line=w}}
+  if(line)lines.push(line);
+  if(lines.length>maxLines){lines.length=maxLines;let l=lines[maxLines-1];while(l.length>1&&ctx.measureText(l+'…').width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l+'…'}
+  return lines.map(l=>{while(l.length>1&&ctx.measureText(l).width>maxW)l=l.slice(0,-1);return l});
+}
+
+/* ---------- graph ---------- */
+function autoLayout(W){
+  const n=M.nodes,depth=[];
+  n.forEach((nd,i)=>{let d=0;for(const f of nd.inf){const j=idxOf(f.from);if(j>=0&&j<i)d=Math.max(d,depth[j]+1)}depth[i]=d});
+  const D=Math.max(0,...depth),layers=[];depth.forEach((d,i)=>(layers[d]=layers[d]||[]).push(i));
+  const maxLayer=Math.max(1,...layers.map(L=>L?L.length:0)),cols=Math.min(D+1,Math.max(2,Math.floor((W-20)/128))),rows=Math.ceil((D+1)/cols);
+  const pos=[];
+  layers.forEach((L,d)=>{const r=Math.floor(d/cols);let c=d%cols;if(r%2)c=cols-1-c;
+    L.forEach((i,k)=>{const inner=L.length>1?0.08+0.84*k/(L.length-1):0.5+(maxLayer<3?(c%2?0.22:-0.22):0);pos[i]={x:cols>1?c/(cols-1):.5,y:rows>1?(r+inner)/rows:inner}})});
+  /* single row: stretch y fully so spread layers use the whole height */
+  return {pos,maxLayer,cols,rows};
+}
+function effSign(f,node){return f.op==='add'?Math.sign(f.v):f.op==='mul'?Math.sign(f.v-1):Math.sign(f.v-node.p)}
+function opText(f){return (f.when?'':'if not: ')+(f.op==='add'?(f.v>=0?'+':'−')+Math.abs(Math.round(f.v*100))+' pts':f.op==='mul'?'×'+(+f.v.toFixed(2)):'= '+Math.round(f.v*100)+'%')}
+function edgePt(c,o,bw,bh){const dx=o.x-c.x,dy=o.y-c.y;if(!dx&&!dy)return {x:c.x,y:c.y};const t=Math.min(dx?(bw/2)/Math.abs(dx):1e9,dy?(bh/2)/Math.abs(dy):1e9);return {x:c.x+dx*t,y:c.y+dy*t}}
+
+function drawGraph(cv,info){
+  const W0w=cv.clientWidth||800,lay=autoLayout(W0w),n=M.nodes.length;
+  setH(cv,Math.max(300,Math.min(900,lay.rows*Math.max(lay.maxLayer*78,170)+50)));
+  const {ctx,W,H}=fit(cv);
+  if(!n)return;
+  const bw=Math.max(92,Math.min(168,(W-20)/lay.cols*0.8)),bh=60,px=bw/2+10,py=bh/2+24;
+  const P=M.nodes.map((nd,i)=>{const q=nd.pos||lay.pos[i];return {x:px+q.x*(W-2*px),y:py+q.y*(H-2*py)}});
+  cv._geo={P,bw,bh,px,py,W,H};
+  /* edges */
+  ctx.lineWidth=1.6;ctx.font='500 11px "DM Mono",monospace';
+  M.nodes.forEach((nd,i)=>nd.inf.forEach(f=>{
+    const j=idxOf(f.from);if(j<0||j>=i)return;
+    const a=P[j],b=P[i],col=effSign(f,nd)>=0?C.teal:C.red;
+    const horiz=Math.abs(b.x-a.x)>Math.abs(b.y-a.y)*0.6&&b.x>a.x;
+    const s=horiz?{x:a.x+bw/2,y:a.y}:edgePt(a,b,bw,bh),e=horiz?{x:b.x-bw/2,y:b.y}:edgePt(b,a,bw,bh);
+    const k=horiz?(e.x-s.x)*0.45:0,c1={x:s.x+k,y:s.y},c2={x:e.x-k,y:e.y};
+    let lit=1;if(info.watch){lit=info.watch.upto>i&&info.watch.st[j]===(f.when?1:0)?1:.28}
+    ctx.globalAlpha=0.85*lit;ctx.strokeStyle=col;ctx.setLineDash(f.when?[]:[5,4]);
+    ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,e.x,e.y);ctx.stroke();ctx.setLineDash([]);
+    const ang=Math.atan2(e.y-c2.y,e.x-c2.x)||0;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x-9*Math.cos(ang-0.4),e.y-9*Math.sin(ang-0.4));ctx.lineTo(e.x-9*Math.cos(ang+0.4),e.y-9*Math.sin(ang+0.4));ctx.fill();
+    const m={x:0.125*s.x+0.375*c1.x+0.375*c2.x+0.125*e.x,y:0.125*s.y+0.375*c1.y+0.375*c2.y+0.125*e.y},t=opText(f),tw=ctx.measureText(t).width+8;
+    ctx.globalAlpha=lit;ctx.fillStyle=C.bg;rr(ctx,m.x-tw/2,m.y-8,tw,16,5);ctx.fill();ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,m.x,m.y);
+  }));
+  ctx.globalAlpha=1;
+  /* nodes */
+  M.nodes.forEach((nd,i)=>{
+    const {x,y}=P[i],L=x-bw/2,T=y-bh/2,isT=nd.id===M.target,isG=M.given&&M.given.id===nd.id;
+    let p=info.p?info.p[i]:NaN,p2=info.p2?info.p2[i]:null,fill=p,state=-1;
+    if(info.watch){const w=info.watch;if(i<w.upto)state=w.st[i];fill=w.tally[i]/Math.max(1,w.trials)}
+    ctx.fillStyle=state===1?'#4a3b12':state===0?'#0c241e':C.panel;rr(ctx,L,T,bw,bh,10);ctx.fill();
+    /* fill bar */
+    ctx.save();rr(ctx,L,T,bw,bh,10);ctx.clip();
+    if(isFinite(fill)){ctx.fillStyle=C.gold;ctx.globalAlpha=0.9;ctx.fillRect(L,T+bh-7,bw*clamp(fill),7)}
+    if(p2!=null&&isFinite(p2)){ctx.globalAlpha=1;ctx.fillStyle=p2>=fill?C.teal:C.red;const a=Math.min(fill,p2),b=Math.max(fill,p2);ctx.fillRect(L+bw*a,T+bh-7,Math.max(1.5,bw*(b-a)),7)}
+    ctx.restore();ctx.globalAlpha=1;
+    let stroke=C.line,lw=1.2;
+    if(isT){stroke=C.gold;lw=2.6}if(sel===nd.id){stroke=C.teal;lw=2.4}
+    if(info.watch&&info.watch.upto===i){stroke=C.ink;lw=3}
+    if(p2!=null&&Math.abs(p2-p)>0.0005&&!isT){stroke=p2>p?C.teal:C.red;lw=2}
+    ctx.strokeStyle=stroke;ctx.lineWidth=lw;rr(ctx,L,T,bw,bh,10);ctx.stroke();
+    ctx.fillStyle=state===0?C.dim:C.ink;ctx.font='500 12.5px "DM Sans",sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
+    wrap(ctx,nd.name,bw-16,2).forEach((l,k)=>ctx.fillText(l,L+8,T+6+k*15));
+    ctx.font='500 12px "DM Mono",monospace';ctx.textBaseline='alphabetic';
+    let lab='';
+    if(info.watch){const w=info.watch;lab=i<w.upto?(state?'✓ ':'✗ ')+'p '+Math.round(w.pv[i]*100)+'% roll '+w.u[i].toFixed(2):i===w.upto?'rolling…':fmtN(w.tally[i])+'/'+fmtN(w.trials)}
+    else if(p2!=null)lab=pct(p,1)+' → '+pct(p2,1);
+    else lab=isFinite(p)?pct(p,1):'—';
+    ctx.fillStyle=info.watch?(state===1?C.gold:C.dim):(p2!=null&&Math.abs(p2-p)>0.0005?(p2>p?C.teal:C.red):C.gold);
+    ctx.fillText(lab,L+8,T+bh-12,bw-14);
+    if(isT||isG){ctx.font='500 11px "DM Sans",sans-serif';ctx.fillStyle=isT?C.gold:C.teal;ctx.textAlign='left';ctx.fillText(isT?'measured':'given: '+(M.given.val?'happens':"doesn't"),L+2,T-5)}
+  });
+}
+
+/* ---------- lab charts ---------- */
+function drawConv(){
+  const cv=$('conv'),{ctx,W,H}=fit(cv);if(!R)return;
+  const ex=exactOf(R.ti),pts=R.conv.filter(c=>c[1]>0);
+  const ml=44,mr=10,mt=10,mb=26,w=W-ml-mr,h=H-mt-mb,N=S.N;
+  let lo=1,hi=0;pts.forEach(([t,k,h1])=>{if(k<15)return;const p=h1/k,se=1.96*Math.sqrt(Math.max(p*(1-p),1/k)/k);lo=Math.min(lo,p-se);hi=Math.max(hi,p+se)});
+  if(ex!=null&&isFinite(ex)){lo=Math.min(lo,ex);hi=Math.max(hi,ex)}
+  if(hi<lo){lo=0;hi=1}const padv=(hi-lo)*0.15+0.005;lo=Math.max(0,lo-padv);hi=Math.min(1,hi+padv);
+  const X=t=>ml+w*Math.log10(t)/Math.log10(Math.max(10,N)),Y=p=>mt+h*(1-(p-lo)/(hi-lo||1));
+  ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.fillStyle=C.dim;ctx.font='11px "DM Mono",monospace';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let k=0;k<=4;k++){const p=lo+(hi-lo)*k/4;ctx.beginPath();ctx.moveTo(ml,Y(p));ctx.lineTo(W-mr,Y(p));ctx.stroke();ctx.fillText(pct(p,hi-lo<0.05?1:0),ml-4,Y(p))}
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let e=0;10**e<=N;e++){const t=10**e;ctx.fillText(t>=1000?fmtN(t):t,X(t),H-mb+6)}
+  ctx.save();ctx.beginPath();ctx.rect(ml,mt,w,h);ctx.clip();
+  ctx.fillStyle='#eab84e26';ctx.beginPath();
+  const band=pts.filter(c=>c[1]>=5).map(([t,k,h1])=>{const p=h1/k,se=1.96*Math.sqrt(Math.max(p*(1-p),1/k)/k);return [t,p+se,p-se]});
+  band.forEach((b,k)=>k?ctx.lineTo(X(b[0]),Y(b[1])):ctx.moveTo(X(b[0]),Y(b[1])));for(let k=band.length-1;k>=0;k--)ctx.lineTo(X(band[k][0]),Y(band[k][2]));ctx.fill();
+  if(ex!=null&&isFinite(ex)){ctx.strokeStyle=C.ink;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(ml,Y(ex));ctx.lineTo(W-mr,Y(ex));ctx.stroke();ctx.setLineDash([])}
+  ctx.strokeStyle=C.gold;ctx.lineWidth=2;ctx.beginPath();pts.forEach(([t,k,h1],q)=>{const x=X(t),y=Y(h1/k);q?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.restore();
+}
+function drawHist(){
+  const cv=$('hist'),{ctx,W,H}=fit(cv);if(!R)return;
+  const cm=countMode();$('histTitle').textContent=cm?'How many events happen per trial':'Total value per trial';
+  const vals=[];for(let t=0;t<S.N;t++)if(R.gi<0||R.sim.st[t*R.n+R.gi]===R.gv)vals.push(R.sim.tot[t]);
+  if(!vals.length){$('histcap').textContent='No trials matched the “given” filter.';return}
+  const uniq=[...new Set(vals)].sort((a,b)=>a-b),discrete=uniq.length<=40;
+  let bins;
+  if(discrete){const m=new Map(uniq.map((v,k)=>[v,k]));bins=uniq.map(v=>({lo:v,hi:v,c:0,ex:0}));vals.forEach(v=>bins[m.get(v)].c++);
+    if(R.ex&&R.ex.pG>0)R.ex.dist.forEach((pr,v)=>{const k=uniq.findIndex(u=>Math.abs(u-v)<1e-6);if(k>=0)bins[k].ex=pr/R.ex.pG})}
+  else{const lo=uniq[0],hi=uniq[uniq.length-1],B=30,bwid=(hi-lo)/B;bins=Array.from({length:B},(_,k)=>({lo:lo+k*bwid,hi:lo+(k+1)*bwid,c:0,ex:0}));vals.forEach(v=>bins[Math.min(B-1,Math.floor((v-lo)/bwid))].c++)}
+  const ml=40,mr=8,mt=10,mb=28,w=W-ml-mr,h=H-mt-mb,maxF=Math.max(...bins.map(b=>Math.max(b.c/vals.length,b.ex)));
+  const bwpx=w/bins.length;
+  ctx.font='11px "DM Mono",monospace';ctx.fillStyle=C.dim;ctx.textAlign='right';ctx.textBaseline='middle';ctx.strokeStyle=C.line;
+  for(let k=0;k<=3;k++){const f=maxF*k/3,y=mt+h*(1-k/3);ctx.beginPath();ctx.moveTo(ml,y);ctx.lineTo(W-mr,y);ctx.stroke();ctx.fillText(pct(f,0),ml-4,y)}
+  bins.forEach((b,k)=>{const f=b.c/vals.length,x=ml+k*bwpx,bh=h*f/maxF;ctx.fillStyle=C.gold;ctx.globalAlpha=.85;ctx.fillRect(x+1,mt+h-bh,Math.max(1,bwpx-2),bh);ctx.globalAlpha=1;
+    if(b.ex>0){ctx.fillStyle=C.ink;ctx.fillRect(x+1,mt+h-h*b.ex/maxF-1.5,Math.max(2,bwpx-2),3)}});
+  ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=C.dim;const step=Math.ceil(bins.length/8);
+  bins.forEach((b,k)=>{if(k%step)return;const v=discrete?b.lo:b.lo;ctx.fillText(discrete?+v.toFixed(v%1?1:0):Math.round(v),discrete?ml+(k+.5)*bwpx:ml+k*bwpx,H-mb+6)});
+  const sorted=vals.slice().sort((a,b)=>a-b),q=f=>sorted[Math.min(sorted.length-1,Math.floor(f*sorted.length))],mean=vals.reduce((a,b)=>a+b,0)/vals.length;
+  $('histcap').textContent=(cm?'Events per trial':'Total of the “value” of every event that happened')+`: mean ${(+mean.toFixed(2))}, median ${q(.5)}, 90th percentile ${q(.9)}, worst ${sorted[sorted.length-1]}.`+(R.ex&&discrete?' White ticks mark the exact probabilities.':'')+(cm?' Give variables a value in the editor to total costs or scores instead.':'');
+}
+function drawTrace(){
+  const cv=$('trace');if(!R){fit(cv);return}
+  const n=R.n;setH(cv,Math.min(420,n*15+36));const {ctx,W,H}=fit(cv);
+  const lw=Math.min(150,W*0.32),cell=Math.max(5,Math.min(14,(H-24)/n)),cols=Math.max(1,Math.min(S.N,Math.floor((W-lw)/(cell+1))));
+  ctx.font='12px "DM Sans",sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
+  M.nodes.forEach((nd,i)=>{ctx.fillStyle=nd.id===M.target?C.gold:C.dim;ctx.fillText(wrap(ctx,nd.name,lw-10,1)[0]||'',lw-8,10+i*(cell+1)+cell/2)});
+  for(let t=0;t<cols;t++){const ok=R.gi<0||R.sim.st[t*n+R.gi]===R.gv;ctx.globalAlpha=ok?1:.22;
+    for(let i=0;i<n;i++){ctx.fillStyle=R.sim.st[t*n+i]?C.gold:C.panel2;ctx.fillRect(lw+t*(cell+1),10+i*(cell+1),cell,cell)}}
+  ctx.globalAlpha=1;ctx.fillStyle=C.dim;ctx.textAlign='left';ctx.textBaseline='top';ctx.font='11px "DM Mono",monospace';
+  ctx.fillText(`trials 1–${cols} of ${fmtN(S.N)}`,lw,10+n*(cell+1)+2);
+}
+function renderTable(){
+  if(!R){$('tbl').innerHTML='';return}
+  const cond=R.gi>=0,gname=cond?M.nodes[R.gi].name:'';
+  let h=`<thead><tr><th>Variable</th><th>Estimate</th><th>±95%</th><th>Exact</th><th>Off by (σ)</th></tr></thead><tbody>`;
+  M.nodes.forEach((nd,i)=>{const p=est(i),se=Math.sqrt(p*(1-p)/R.kept),ex=exactOf(i),z=ex!=null&&se>0?(p-ex)/se:null;
+    h+=`<tr${nd.id===M.target?' style="color:var(--gold)"':''}><td>${esc(nd.name)}</td><td class="n">${isFinite(p)?pct(p,2):'—'}</td><td class="n">${isFinite(se)?(1.96*se*100).toFixed(2):'—'}</td><td class="n">${ex!=null&&isFinite(ex)?pct(ex,2):'—'}</td><td class="n ${z==null?'':Math.abs(z)<1.96?'ok':'bad'}">${z==null?(ex!=null&&se===0&&isFinite(p)?(Math.abs(p-ex)<1e-9?'exact':'—'):'—'):(z>=0?'+':'')+z.toFixed(2)}</td></tr>`});
+  $('tbl').innerHTML=h+'</tbody>';
+  $('tblcap').textContent=(cond?`Conditional on “${gname}” ${R.gv?'happening':'not happening'}: kept ${fmtN(R.kept)} of ${fmtN(S.N)} trials (${pct(R.kept/S.N,1)}). `:'')+(R.ex?'“Off by” is the gap between estimate and exact answer in standard errors; within ±1.96 is green. Expect roughly one row in twenty to miss by chance.':`Exact answers are skipped above ${MAXEX} variables (2^${M.nodes.length} branches is too many to walk).`);
+}
+function renderHeadline(){
+  const h=$('headline');if(!R||R.ti<0){h.textContent='Add a variable to begin.';return}
+  const t=M.nodes[R.ti],p=est(R.ti),ex=exactOf(R.ti),se=Math.sqrt(p*(1-p)/R.kept);
+  if(!R.kept){h.innerHTML=`None of the ${fmtN(S.N)} trials matched the “given” filter, so there is nothing to measure. Add trials or loosen the condition.`;return}
+  const g=R.gi>=0?` given “${esc(M.nodes[R.gi].name)}” ${R.gv?'happens':"doesn't"}`:'';
+  h.innerHTML=`Chance that <b style="font-family:inherit">${esc(t.name)}</b>${g}: <b>${pct(p,2)}</b> ± ${(1.96*se*100).toFixed(2)} pts`+(ex!=null&&isFinite(ex)?`, exact <b>${pct(ex,2)}</b>`:'')+`. Counted from ${fmtN(R.kept)} simulated worlds.`;
+}
+
+/* ---------- butterfly ---------- */
+function analyzeB(){
+  B=null;const ov=S.nudge;if(!R||!ov.id||idxOf(ov.id)<0)return;
+  const comp2=compile(ov),sim2=simulate(comp2,S.N,S.seed),n=R.n,s1=R.sim;
+  const on=new Float64Array(n),off=new Float64Array(n);let anyFlip=0;
+  for(let t=0;t<S.N;t++){let a=0;for(let i=0;i<n;i++){const d=sim2.st[t*n+i]-s1.st[t*n+i];if(d>0){on[i]++;a=1}else if(d<0){off[i]++;a=1}}anyFlip+=a}
+  const ex1=exact(R.comp),ex2=exact(comp2);
+  B={sim2,on,off,anyFlip,ex1,ex2,p1:Array.from(s1.cnt,c=>c/S.N),p2:Array.from(sim2.cnt,c=>c/S.N)};
+}
+function renderButterfly(){
+  analyzeB();const ov=S.nudge;
+  $('bdl').hidden=ov.mode!=='shift';$('bdo').textContent=(ov.v>=0?'+':'−')+Math.abs(Math.round(ov.v*100))+' pts';
+  if(!B){$('bhead').textContent='Add at least two variables to try a nudge.';fit($('bgraph'));$('cascade').innerHTML='';fit($('flip'));$('tornado').innerHTML='';return}
+  const n=R.n,ti=R.ti,ni=idxOf(ov.id),useEx=!!(B.ex1&&B.ex2);
+  const P1=useEx?Array.from(B.ex1.marg):B.p1,P2=useEx?Array.from(B.ex2.marg):B.p2;
+  drawGraph($('bgraph'),{p:P1,p2:P2});
+  const nn=M.nodes[ni].name,tn=M.nodes[ti].name,dT=P2[ti]-P1[ti],dN=P2[ni]-P1[ni];
+  const how=ov.mode==='shift'?`Shifting “${esc(nn)}” by ${ov.v>=0?'+':'−'}${Math.abs(Math.round(ov.v*100))} pts`:ov.mode==='force1'?`Making “${esc(nn)}” certain`:`Removing “${esc(nn)}” entirely`;
+  const tf=B.on[ti]+B.off[ti];
+  let amp='';if(ni<ti&&Math.abs(dN)>1e-9){const a=dT/dN;amp=` Each point of change in “${esc(nn)}” moved the outcome by <b>${(a>=0?'+':'')+a.toFixed(2)}</b> pts.`}
+  $('bhead').innerHTML=ni>ti?`“${esc(nn)}” comes after “${esc(tn)}” in the chain, so it cannot change it. Pick something higher up.`:
+    `${how} moves “${esc(tn)}” from <b>${pct(P1[ti],2)}</b> to <b>${pct(P2[ti],2)}</b> (${dT>=0?'+':'−'}${Math.abs(dT*100).toFixed(2)} pts).${amp} The nudge changed something in ${fmtN(B.anyFlip)} of ${fmtN(S.N)} trials and flipped the outcome in ${fmtN(tf)} of them.`+(useEx?'':' (Simulated figures; too many variables for exact answers.)');
+  /* cascade */
+  const scale=0.25;
+  $('cascade').innerHTML='<div class="cas">'+M.nodes.map((nd,i)=>{const d=P2[i]-P1[i],w=Math.min(50,Math.abs(d)/scale*50),col=d>=0?'var(--teal)':'var(--red)';
+    return `<span class="nm" title="${esc(nd.name)}"${nd.id===M.target?' style="color:var(--gold)"':''}>${esc(nd.name)}</span><span class="trk"><span class="mid"></span><span class="b" style="background:${col};${d>=0?'left:50%':'right:50%'};width:${w}%"></span></span><span class="v">${Math.abs(d)<5e-5?'no change':(d>=0?'+':'−')+Math.abs(d*100).toFixed(2)+' pts'}</span>`}).join('')+'</div>';
+  drawFlip();
+  renderTornado();
+}
+function drawFlip(){
+  const cv=$('flip'),n=R.n;setH(cv,Math.min(420,n*15+36));const {ctx,W,H}=fit(cv);
+  const lw=Math.min(140,W*0.3),cell=Math.max(5,Math.min(14,(H-26)/n)),cols=Math.max(1,Math.floor((W-lw)/(cell+1))),s1=R.sim.st,s2=B.sim2.st,ti=R.ti;
+  const list=[];for(let t=0;t<S.N&&list.length<cols;t++){
+    if(S.bshow==='first')list.push(t);
+    else if(S.bshow==='target'){if(s1[t*n+ti]!==s2[t*n+ti])list.push(t)}
+    else{for(let i=0;i<n;i++)if(s1[t*n+i]!==s2[t*n+i]){list.push(t);break}}}
+  ctx.font='12px "DM Sans",sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
+  M.nodes.forEach((nd,i)=>{ctx.fillStyle=nd.id===M.target?C.gold:nd.id===S.nudge.id?C.teal:C.dim;ctx.fillText(wrap(ctx,nd.name,lw-10,1)[0]||'',lw-8,10+i*(cell+1)+cell/2)});
+  list.forEach((t,c)=>{for(let i=0;i<n;i++){const a=s1[t*n+i],b=s2[t*n+i];ctx.fillStyle=a===b?(a?'#eab84e55':C.panel2):(b?C.teal:C.red);ctx.fillRect(lw+c*(cell+1),10+i*(cell+1),cell,cell)}});
+  ctx.fillStyle=C.dim;ctx.textAlign='left';ctx.textBaseline='top';ctx.font='11px "DM Mono",monospace';
+  ctx.fillText(list.length?`${list.length} trials shown`+(S.bshow==='first'?'':' (only those that changed)'):'No trial changed. Try a bigger nudge.',lw,10+n*(cell+1)+2);
+}
+function renderTornado(){
+  const ti=R.ti,n=R.n,useEx=n<=MAXEX,NN=Math.min(S.N,20000),cands=M.nodes.map((nd,i)=>i).filter(i=>i<ti);
+  const base=useEx?R.ex?R.ex.marg[ti]:exact(R.comp).marg[ti]:R.sim.cnt[ti]/S.N;
+  const P=ov=>{const c=compile(ov);if(useEx)return exact(c).marg[ti];return simulate(c,NN,S.seed).cnt[ti]/NN};
+  const rows=cands.map(i=>{const id=M.nodes[i].id;let lo,hi;
+    if(S.smode==='force'){lo=P({id,mode:'force0'});hi=P({id,mode:'force1'})}else{lo=P({id,mode:'shift',v:-0.1});hi=P({id,mode:'shift',v:0.1})}
+    return {i,lo,hi,sw:Math.abs(hi-lo)}}).sort((a,b)=>b.sw-a.sw);
+  if(!rows.length){$('tornado').innerHTML='<p class="small">Nothing sits above the measured variable, so nothing can influence it.</p>';$('torcap').textContent='';return}
+  const mn=Math.min(base,...rows.map(r=>Math.min(r.lo,r.hi))),mx=Math.max(base,...rows.map(r=>Math.max(r.lo,r.hi))),pad=(mx-mn)*0.05+0.001,a=Math.max(0,mn-pad),b=Math.min(1,mx+pad),X=v=>(v-a)/(b-a||1)*100;
+  $('tornado').innerHTML='<div class="tor">'+rows.map(r=>{const l=Math.min(r.lo,r.hi),h=Math.max(r.lo,r.hi);
+    return `<span title="${esc(M.nodes[r.i].name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(M.nodes[r.i].name)}</span><span class="trk"><span class="rng" style="left:${X(l)}%;width:${Math.max(.6,X(h)-X(l))}%;${r.hi<r.lo?'transform:scaleX(-1)':''}"></span><span class="base" style="left:${X(base)}%"></span></span><span class="num" style="font-size:13px;text-align:right">${pct(r.lo,1)} → ${pct(r.hi,1)}</span>`}).join('')+'</div>';
+  $('torcap').textContent=`Each bar spans the chance of “${M.nodes[ti].name}” when that variable is ${S.smode==='force'?'forced off (left end, red) versus forced on (right end, teal)':'lowered 10 points (red end) versus raised 10 points (teal end)'}. The gold line is the unchanged world at ${pct(base,1)}. Longest bars are the strongest levers. `+(useEx?'Computed exactly.':`Simulated with ${fmtN(NN)} trials each, same seed.`);
+}
+
+/* ---------- watch mode ---------- */
+let W0=null,raf=0,lastTs=0;
+function watchReset(){const n=M.nodes.length;W0={t:0,upto:0,st:new Uint8Array(n),pv:new Float64Array(n),u:new Float64Array(n),tally:new Float64Array(n),trials:0,on:false,acc:0,comp:compile(null)}}
+function watchStep(){
+  const w=W0,n=M.nodes.length;if(!n)return;
+  if(w.upto>=n){w.trials++;for(let i=0;i<n;i++)w.tally[i]+=w.st[i];w.t++;w.upto=0;w.st.fill(0)}
+  const i=w.upto,p=pOf(w.comp[i],w.st),u=rnd(trialHash(S.seed,w.t),i);
+  w.pv[i]=p;w.u[i]=u;w.st[i]=u<p?1:0;w.upto++;
+  if(w.upto>=n){$('watchlog').textContent=`Trial #${w.t+1}: `+M.nodes.map((nd,k)=>(w.st[k]?'✓ ':'✗ ')+nd.name).join(' → ')}
+}
+function watchLoop(ts){
+  if(!W0||!W0.on){raf=0;return}
+  const dt=lastTs?Math.min(0.25,(ts-lastTs)/1000):0;lastTs=ts;
+  const sp=+$('speed').value,stepsPerSec=0.6*Math.pow(10,sp/100*3.3);
+  W0.acc+=dt*stepsPerSec;let k=0;while(W0.acc>=1&&k<5000){W0.acc--;watchStep();k++}
+  drawGraph($('graph'),{watch:W0});
+  raf=requestAnimationFrame(watchLoop);
+}
+function setWatch(on){
+  if(on&&!W0)watchReset();
+  if(W0)W0.on=on;$('watch').textContent=on?'Stop watching':'Watch trials';$('watch').classList.toggle('go',on);
+  if(on){lastTs=0;if(!raf)raf=requestAnimationFrame(watchLoop)}else{W0=null;$('watchlog').textContent='';drawGraph($('graph'),{p:R?M.nodes.map((_,i)=>est(i)):[]})}
+}
+
+/* ---------- editor ---------- */
+const dispV=f=>f.op==='mul'?+(+f.v).toFixed(3):+((+f.v)*100).toFixed(2);
+function card(nd,i){
+  const opts=M.nodes.slice(0,i).map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');
+  const infs=nd.inf.map((f,k)=>`<div class="inf" data-k="${k}"><span>If</span><select data-f="from" aria-label="Upstream variable">${opts.replace(`value="${esc(f.from)}"`,`value="${esc(f.from)}" selected`)}</select><button data-act="delinf" title="Remove influence" aria-label="Remove influence">✕</button>
+    <div class="r2"><select data-f="when" aria-label="Condition"><option value="1"${f.when?' selected':''}>happens</option><option value="0"${f.when?'':' selected'}>doesn't happen</option></select><select data-f="op" aria-label="Effect"><option value="add"${f.op==='add'?' selected':''}>add pts</option><option value="mul"${f.op==='mul'?' selected':''}>multiply ×</option><option value="set"${f.op==='set'?' selected':''}>set to %</option></select><input type="number" data-f="v" step="any" value="${dispV(f)}" aria-label="Amount"></div></div>`).join('');
+  return `<div class="card${nd.id===M.target?' tgt':''}${sel===nd.id?' flash':''}" data-i="${i}" id="card-${esc(nd.id)}">
+    <div class="crow"><input type="text" data-k="name" value="${esc(nd.name)}" aria-label="Variable name"><button data-act="up" title="Move up" aria-label="Move up"${i?'':' disabled'}>↑</button><button data-act="down" title="Move down" aria-label="Move down"${i<M.nodes.length-1?'':' disabled'}>↓</button><button data-act="del" title="Delete" aria-label="Delete variable">✕</button></div>
+    <label>Base chance<input type="range" data-k="p" min="0" max="100" step="0.5" value="${+(nd.p*100).toFixed(1)}"><input type="number" data-k="pn" min="0" max="100" step="any" value="${+(nd.p*100).toFixed(2)}" aria-label="Base chance percent"></label>
+    <label>Value when it happens<input type="number" data-k="value" step="any" value="${+nd.value||0}"></label>
+    ${i?infs+'<button class="addinf" data-act="addinf">+ Influence from above</button>':'<p class="small">First in the chain: nothing upstream can influence it.</p>'}
+  </div>`;
+}
+function renderEditor(){
+  $('cards').innerHTML=M.nodes.map(card).join('');$('mname').value=M.name||'';
+}
+function renderSelects(){
+  const o=M.nodes.map(n=>`<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('');
+  $('target').innerHTML=o;$('target').value=M.target||'';
+  $('given').innerHTML='<option value="">nothing (all trials)</option>'+M.nodes.filter(n=>n.id!==M.target).map(n=>`<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('');
+  $('given').value=M.given?M.given.id:'';$('givenVal').value=M.given?String(M.given.val):'1';$('givenVal').disabled=!M.given;
+  $('bnode').innerHTML=M.nodes.filter(n=>n.id!==M.target).map(n=>`<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('');
+  $('bnode').value=S.nudge.id||'';$('bmode').value=S.nudge.mode;$('bdelta').value=Math.round(S.nudge.v*100);
+}
+let uid=1;const newId=()=>{let id;do id='v'+(uid++);while(idxOf(id)>=0);return id};
+$('cards').addEventListener('input',e=>{
+  const c=e.target.closest('.card');if(!c)return;const i=+c.dataset.i,nd=M.nodes[i],el=e.target;
+  if(el.dataset.k==='name'){nd.name=el.value;schedule();return}
+  if(el.dataset.k==='p'){nd.p=clamp(el.value/100);c.querySelector('[data-k=pn]').value=+el.value}
+  else if(el.dataset.k==='pn'){if(el.value==='')return;nd.p=clamp(el.value/100);c.querySelector('[data-k=p]').value=nd.p*100}
+  else if(el.dataset.k==='value')nd.value=+el.value||0;
+  else if(el.dataset.f){const f=nd.inf[+el.closest('.inf').dataset.k];
+    if(el.dataset.f==='from')f.from=el.value;else if(el.dataset.f==='when')f.when=el.value==='1';
+    else if(el.dataset.f==='op'){f.op=el.value;f.v=f.op==='mul'?2:f.op==='set'?0.5:0.1;el.closest('.inf').querySelector('[data-f=v]').value=dispV(f)}
+    else if(el.dataset.f==='v'){if(el.value===''||!isFinite(+el.value))return;f.v=f.op==='mul'?Math.max(0,+el.value):+el.value/100}}
+  schedule();
+});
+$('cards').addEventListener('change',e=>{if(e.target.dataset.k==='name'){renderSelects()}commit()});
+$('cards').addEventListener('focusin',e=>{const c=e.target.closest('.card');if(c){const id=M.nodes[+c.dataset.i].id;if(sel!==id){sel=id;document.querySelectorAll('.card.flash').forEach(x=>x.classList.remove('flash'));c.classList.add('flash');if(!W0)drawGraph($('graph'),{p:R?M.nodes.map((_,i)=>est(i)):[]})}}});
+$('cards').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const i=+b.closest('.card').dataset.i,nd=M.nodes[i],a=b.dataset.act;
+  if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;[M.nodes[i],M.nodes[j]]=[M.nodes[j],M.nodes[i]];const d=sanitize();if(d)toast(`Removed ${d} influence${d>1?'s':''} that would have pointed backwards up the chain.`)}
+  else if(a==='del'){M.nodes.splice(i,1);M.nodes.forEach(n=>n.inf=n.inf.filter(f=>f.from!==nd.id));sanitize()}
+  else if(a==='addinf'){nd.inf.push({from:M.nodes[i-1].id,when:true,op:'add',v:0.2})}
+  else if(a==='delinf'){nd.inf.splice(+b.closest('.inf').dataset.k,1)}
+  structural();
+});
+$('addNode').onclick=()=>{const prev=M.nodes[M.nodes.length-1],id=newId();M.nodes.push({id,name:'New variable '+(M.nodes.length+1),p:0.2,value:0,inf:prev?[{from:prev.id,when:true,op:'add',v:0.3}]:[]});
+  if(!M.target)M.target=id;sel=id;structural();const c=$('card-'+id);if(c){c.scrollIntoView({block:'nearest',behavior:'smooth'});c.querySelector('input').select()}};
+$('mname').addEventListener('input',()=>{M.name=$('mname').value});$('mname').addEventListener('change',commit);
+$('relayout').onclick=()=>{M.nodes.forEach(n=>delete n.pos);structural()};
+
+/* ---------- graph dragging ---------- */
+{const cv=$('graph');let drag=null;
+ const loc=e=>{const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+ cv.addEventListener('pointerdown',e=>{const g=cv._geo;if(!g)return;const p=loc(e);
+   for(let i=g.P.length-1;i>=0;i--){const q=g.P[i];if(Math.abs(p.x-q.x)<=g.bw/2&&Math.abs(p.y-q.y)<=g.bh/2){drag={i,dx:p.x-q.x,dy:p.y-q.y,sx:p.x,sy:p.y,moved:false};cv.setPointerCapture(e.pointerId);break}}});
+ cv.addEventListener('pointermove',e=>{const g=cv._geo;if(!drag||!g)return;const p=loc(e);if(!drag.moved&&Math.hypot(p.x-drag.sx,p.y-drag.sy)<5)return;drag.moved=true;
+   M.nodes[drag.i].pos={x:clamp((p.x-drag.dx-g.px)/(g.W-2*g.px)),y:clamp((p.y-drag.dy-g.py)/(g.H-2*g.py))};
+   drawGraph(cv,W0?{watch:W0}:{p:R?M.nodes.map((_,i)=>est(i)):[]})});
+ cv.addEventListener('pointerup',()=>{if(!drag)return;if(drag.moved)commit();else{sel=M.nodes[drag.i].id;renderEditor();drawGraph(cv,W0?{watch:W0}:{p:M.nodes.map((_,i)=>est(i))});const c=$('card-'+sel);if(c)c.scrollIntoView({block:'nearest',behavior:'smooth'})}drag=null});
+}
+
+/* ---------- undo / persistence ---------- */
+let undoStack=[],last=JSON.stringify(M);
+function save(){try{localStorage.setItem('mc-chains-current',JSON.stringify({M,S}))}catch(e){}}
+function commit(){const j=JSON.stringify(M);if(j!==last){undoStack.push(last);if(undoStack.length>80)undoStack.shift();last=j;save()}}
+function undo(){if(!undoStack.length){toast('Nothing to undo.');return}last=undoStack.pop();M=JSON.parse(last);sanitize();renderEditor();renderSelects();schedule();save()}
+$('undo').onclick=undo;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}});
+function structural(){sanitize();renderEditor();renderSelects();commit();if(W0)watchReset(),W0.on=true;schedule()}
+const savedList=()=>{try{return JSON.parse(localStorage.getItem('mc-chains-saved')||'[]')}catch(e){return []}};
+function renderPresets(){
+  const sv=savedList();
+  $('preset').innerHTML='<optgroup label="Presets">'+PRESETS.map(p=>`<option value="p:${p.key}">${esc(p.name)}</option>`).join('')+'</optgroup>'+(sv.length?'<optgroup label="Saved chains">'+sv.map((m,i)=>`<option value="s:${i}">${esc(m.name||'Untitled')}</option>`).join('')+'</optgroup>':'')+'<option value="cur" hidden>Edited chain</option>';
+}
+function markPreset(v){$('preset').value=v;$('forget').hidden=!String(v).startsWith('s:')}
+function loadModel(m,presetVal){
+  setWatch(false);M=m;
+  if(M.nudge){S.nudge={...M.nudge};delete M.nudge}
+  sel=null;sanitize();undoStack=[];last=JSON.stringify(M);
+  $('note').textContent=M.note||'';$('note').hidden=!M.note;
+  renderEditor();renderSelects();markPreset(presetVal);save();schedule();
+}
+$('preset').onchange=()=>{const v=$('preset').value;
+  if(v.startsWith('p:'))loadModel(fromPreset(PRESETS.find(p=>p.key===v.slice(2))),v);
+  else if(v.startsWith('s:')){const m=savedList()[+v.slice(2)];if(m)loadModel(JSON.parse(JSON.stringify(m)),v)}};
+$('save').onclick=()=>{const sv=savedList(),m=JSON.parse(JSON.stringify(M));m.nudge={...S.nudge};const k=sv.findIndex(x=>x.name===M.name);
+  if(k>=0)sv[k]=m;else sv.push(m);try{localStorage.setItem('mc-chains-saved',JSON.stringify(sv));renderPresets();markPreset('s:'+(k>=0?k:sv.length-1));toast(`Saved “${M.name}” in this browser.`)}catch(e){toast('This browser would not let the page save. Use Import / export to copy it instead.')}};
+$('forget').onclick=()=>{const v=$('preset').value;if(!v.startsWith('s:'))return;const sv=savedList();const [m]=sv.splice(+v.slice(2),1);try{localStorage.setItem('mc-chains-saved',JSON.stringify(sv))}catch(e){}renderPresets();markPreset('cur');toast(`Forgot “${m?m.name:''}”. The chain stays open until you load another.`)};
+
+/* ---------- import / export ---------- */
+$('json').onclick=()=>{const m=JSON.parse(JSON.stringify(M));m.nudge={...S.nudge};$('jtext').value=JSON.stringify(m,null,1);$('modal').hidden=false;$('jtext').focus()};
+$('jclose').onclick=()=>{$('modal').hidden=true};
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').hidden=true});
+$('jcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('jtext').value);toast('Copied.')}catch(e){$('jtext').select();toast('Select-all done; press Ctrl+C to copy.')}};
+$('jload').onclick=()=>{try{const m=JSON.parse($('jtext').value);
+  if(!Array.isArray(m.nodes))throw 0;
+  m.nodes=m.nodes.map((n,i)=>({id:String(n.id||'v'+i),name:String(n.name||'Variable '+(i+1)),p:clamp(+n.p||0),value:+n.value||0,pos:n.pos&&isFinite(n.pos.x)?{x:clamp(+n.pos.x),y:clamp(+n.pos.y)}:undefined,inf:(n.inf||[]).map(f=>({from:String(f.from),when:!!f.when,op:['add','mul','set'].includes(f.op)?f.op:'add',v:+f.v||0}))}));
+  m.name=String(m.name||'Imported chain');m.note=String(m.note||'');
+  $('modal').hidden=true;loadModel(m,'cur');toast('Chain loaded.')}catch(e){toast('That text is not a chain this page can read.')}};
+
+/* ---------- controls ---------- */
+$('trials').onchange=()=>{S.N=+$('trials').value;schedule()};
+$('seed').onchange=()=>{S.seed=(+$('seed').value>>>0);schedule()};
+$('reseed').onclick=()=>{S.seed=Math.floor(Math.random()*1e6);$('seed').value=S.seed;if(W0)watchReset(),W0.on=true;schedule()};
+$('run').onclick=()=>{S.seed=(S.seed+1)>>>0;$('seed').value=S.seed;schedule()};
+$('target').onchange=()=>{M.target=$('target').value;sanitize();renderEditor();renderSelects();commit();schedule()};
+$('given').onchange=()=>{const v=$('given').value;M.given=v?{id:v,val:+$('givenVal').value}:null;$('givenVal').disabled=!v;commit();schedule()};
+$('givenVal').onchange=()=>{if(M.given){M.given.val=+$('givenVal').value;commit();schedule()}};
+$('watch').onclick=()=>setWatch(!(W0&&W0.on));
+$('step').onclick=()=>{if(!W0){watchReset()}if(W0.on)setWatch(false),watchReset();watchStep();drawGraph($('graph'),{watch:W0});$('watch').textContent='Watch trials'};
+$('bnode').onchange=()=>{S.nudge.id=$('bnode').value;schedule()};
+$('bmode').onchange=()=>{S.nudge.mode=$('bmode').value;schedule()};
+$('bdelta').oninput=()=>{S.nudge.v=$('bdelta').value/100;schedule()};
+$('bshow').onchange=()=>{S.bshow=$('bshow').value;if(B)drawFlip()};
+$('smode').onchange=()=>{S.smode=$('smode').value;if(B)renderTornado()};
+
+/* ---------- render scheduling ---------- */
+let pending=0;
+function schedule(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;renderAll()})}
+function renderAll(){
+  analyze();
+  if(S.tab==='lab'){
+    if(W0){W0.comp=compile(null)}else drawGraph($('graph'),{p:R?M.nodes.map((_,i)=>est(i)):[]});
+    renderHeadline();drawConv();drawHist();drawTrace();renderTable();
+  }else if(S.tab==='butterfly')renderButterfly();
+  else if(S.tab==='darts')drawDarts(true);
+  save();
+}
+
+/* ---------- tabs ---------- */
+const TABS=['lab','butterfly','darts','how'];
+function showTab(){
+  const h=location.hash.slice(1);S.tab=TABS.includes(h)?h:'lab';
+  TABS.forEach(t=>{$(t).hidden=t!==S.tab});
+  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+S.tab));
+  if(S.tab!=='lab'&&W0)setWatch(false);
+  if(S.tab==='darts')dartsInit();
+  schedule();
+}
+addEventListener('hashchange',showTab);
+
+/* ---------- darts at pi ---------- */
+const DS={n:0,inside:0,pts:[],errs:[],rain:false,seed:7,init:false};
+function drng(){let t=DS.seed+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}
+const DMAX=60000;
+function dartsInit(){if(DS.init)return;DS.init=true;drawDarts(true)}
+function throwDarts(k){
+  const cv=$('board'),g=cv._g;
+  const n0=DS.n;
+  for(let q=0;q<k;q++){const x=drng(),y=drng(),inn=x*x+y*y<=1;DS.n++;if(inn)DS.inside++;if(DS.pts.length<DMAX*2)DS.pts.push(x,y);
+    if(g&&DS.pts.length<DMAX*2)dot(g,x,y,inn)}
+  const e=Math.abs(4*DS.inside/DS.n-Math.PI);DS.errs.push([DS.n,Math.max(e,1e-6)]);if(DS.errs.length>4000)DS.errs=DS.errs.filter((_,i)=>i%2===0);
+  const crossed=[300,3000,20000,DMAX].some(th=>n0<th&&DS.n>=th);
+  if(!g||crossed)drawDarts(false);else if(DS.pts.length<DMAX*2)drawDartsFrame(g);
+  dartStats();drawDartErr();
+}
+function dot(g,x,y,inn){const {ctx,s,o}=g;ctx.fillStyle=inn?C.gold:C.red;ctx.globalAlpha=DS.n>20000?.5:.9;const r=DS.n>3000?1.1:DS.n>300?2:3.2;ctx.beginPath();ctx.arc(o+x*s,o+(1-y)*s,r,0,7);ctx.fill();ctx.globalAlpha=1}
+function drawDartsFrame(g){const {ctx,s,o}=g;ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.strokeRect(o,o,s,s);ctx.beginPath();ctx.arc(o,o+s,s,-Math.PI/2,0);ctx.stroke()}
+function drawDarts(full){
+  const cv=$('board');setH(cv,Math.min(460,cv.clientWidth||460));const {ctx,W,H}=fit(cv);
+  const s=Math.min(W,H)-20,o=10;cv._g={ctx,s,o};
+  ctx.fillStyle=C.panel;ctx.fillRect(o,o,s,s);ctx.fillStyle='#1d4a3e';ctx.beginPath();ctx.moveTo(o,o+s);ctx.arc(o,o+s,s,-Math.PI/2,0);ctx.closePath();ctx.fill();
+  const saveN=DS.n;for(let k=0;k<DS.pts.length;k+=2){const x=DS.pts[k],y=DS.pts[k+1];dot(cv._g,x,y,x*x+y*y<=1)}DS.n=saveN;
+  drawDartsFrame(cv._g);
+  if(DS.pts.length>=DMAX*2){ctx.fillStyle=C.bg;ctx.globalAlpha=.8;rr(ctx,o+8,o+8,250,26,6);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle=C.dim;ctx.font='12px "DM Sans",sans-serif';ctx.textBaseline='middle';ctx.fillText(`Showing the first ${fmtN(DMAX)} darts; all are counted.`,o+16,o+21)}
+  dartStats();drawDartErr();
+}
+function dartStats(){
+  const est=DS.n?4*DS.inside/DS.n:NaN;$('dpi').textContent=DS.n?est.toFixed(DS.n>1e5?5:4):'—';
+  $('dn').textContent=fmtN(DS.n);$('din').textContent=fmtN(DS.inside);
+  $('derr').textContent=DS.n?Math.abs(est-Math.PI).toFixed(4):'—';$('dexp').textContent=DS.n?(1.642/Math.sqrt(DS.n)).toFixed(4):'—';
+}
+function drawDartErr(){
+  const cv=$('derrc'),{ctx,W,H}=fit(cv),ml=48,mr=10,mt=10,mb=26,w=W-ml-mr,h=H-mt-mb;
+  const maxN=Math.max(100,DS.n),lx=Math.log10(maxN),X=n=>ml+w*Math.log10(n)/lx,ylo=-4,yhi=1,Y=e=>mt+h*(1-(Math.log10(e)-ylo)/(yhi-ylo));
+  ctx.strokeStyle=C.line;ctx.fillStyle=C.dim;ctx.font='11px "DM Mono",monospace';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let e=ylo;e<=yhi;e++){ctx.beginPath();ctx.moveTo(ml,Y(10**e));ctx.lineTo(W-mr,Y(10**e));ctx.stroke();ctx.fillText(e>=0?String(10**e):'0.'+'0'.repeat(-e-1)+'1',ml-4,Y(10**e))}
+  ctx.textAlign='center';ctx.textBaseline='top';for(let e=0;e<=lx;e++)ctx.fillText(fmtN(10**e),X(10**e),H-mb+6);
+  ctx.save();ctx.beginPath();ctx.rect(ml,mt,w,h);ctx.clip();
+  ctx.strokeStyle=C.ink;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(X(1),Y(1.642));ctx.lineTo(X(maxN),Y(1.642/Math.sqrt(maxN)));ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle=C.gold;ctx.lineWidth=1.6;ctx.beginPath();DS.errs.forEach(([n,e],k)=>k?ctx.lineTo(X(n),Y(e)):ctx.moveTo(X(n),Y(e)));ctx.stroke();ctx.restore();
+}
+$('d1').onclick=()=>throwDarts(1);$('d100').onclick=()=>throwDarts(100);
+$('d10k').onclick=()=>{for(let k=0;k<20;k++)throwDarts(500)};
+$('dreset').onclick=()=>{DS.n=0;DS.inside=0;DS.pts=[];DS.errs=[];DS.seed=Math.floor(Math.random()*1e9);drawDarts(true)};
+$('drain').onclick=()=>{DS.rain=!DS.rain;$('drain').textContent=DS.rain?'Stop the rain':'Make it rain';if(DS.rain)requestAnimationFrame(rain)};
+function rain(){if(!DS.rain||S.tab!=='darts'){DS.rain=false;$('drain').textContent='Make it rain';return}throwDarts(Math.max(5,Math.min(2000,Math.floor(DS.n/30))));requestAnimationFrame(rain)}
+
+/* ---------- misc ---------- */
+let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
+const ro=new ResizeObserver(()=>schedule());ro.observe($('lab'));ro.observe(document.body);
+
+function start(d){
+  renderPresets();
+  let st=d&&d.M?d:null;
+  if(!st){try{st=JSON.parse(localStorage.getItem('mc-chains-current')||'null')}catch(e){}}
+  if(st&&st.M&&Array.isArray(st.M.nodes)){Object.assign(S,st.S||{});M=st.M;
+    const pk=M.key&&PRESETS.find(p=>p.key===M.key);
+    loadModel(M,pk?'p:'+pk.key:'cur');}
+  else loadModel(fromPreset(PRESETS[0]),'p:nail');
+  $('trials').value=String(S.N);if($('trials').value!==String(S.N)){S.N=10000;$('trials').value='10000'}
+  $('seed').value=S.seed;$('bshow').value=S.bshow;$('smode').value=S.smode;
+  window.claude?.hot?.snapshot?.(()=>({M:JSON.parse(JSON.stringify(M)),S:{...S}}));
+  showTab();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+window.__mc={get M(){return M},S,analyze:()=>{analyze();return R},analyzeB:()=>{analyzeB();return B},compile,simulate,exact,fromPreset,PRESETS,rnd,trialHash};
+}
+</script>
+</body>
+</html>
