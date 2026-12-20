@@ -134,17 +134,6 @@
 
     <section class="main-content">
 
-      <div style="width: 90%">
-        <b>Welcome!</b> Here you will find a growing collection of javascript apps I have built or built-upon to help explain concepts and tutor my two boys in math and literacy. If you like this collection, please fork it and make it your own! Here are a few principles I try to maintain with each new app I add to the collection:
-        <ul>
-          <li>I <em>try</em> to keep them mobile-friendly as young children can interact with touch-screens easier than with a mouse and keyboard.</li>
-          <li>I put all of the main javascript, css, and html into the index.html file so that new and younger programmers can see everything in one place.</li>
-          <li>With a few exceptions, all of these are capable of loading into a browser from the local drive. This way new and budding hackers don't need to mess with setting up web servers or needing an internet connection to run them and can develop in a text editor.</li>
-          <li>As of 2026, I have started using <a href="https://claude.ai/">claude.ai</a> to rapidly prototype and produce applications that I previously did not have the time or skill to construct. These are marked with a "(claude.ai)" to identify them.</li>
-        </ul>
-      </div>
-
-      <!-- ── Section Navigation Buttons ── -->
       <div class="section-nav">
         <button class="section-btn" onclick="toggleSection('literacy')">
           <span class="arrow">&#9654;</span> Literacy
@@ -163,6 +152,7 @@
         </button>
       </div>
 
+      <!-- ── Section Navigation Buttons ── -->
       <!-- ══════════════════════════════════════════════ LITERACY ══ -->
       <div id="section-literacy" class="section-panel">
         <div class="app-grid">
@@ -543,10 +533,50 @@
           </div>
 
           <div class="app-card">
+            <a class="thumb-link" href="math/guessthefunction/"><img src="images/guessthefunction.png" alt="Guess the Function"></a>
+            <div class="app-card-body">
+              <h2><a href="math/guessthefunction/">Guess the Function (Opus 5.5)</a></h2>
+              <p>Input number to the function, observe the outputs, and try to guess what algebraic operation is being performed.</p>
+            </div>
+          </div>
+
+          <div class="app-card">
             <a class="thumb-link" href="math/euclidselements/"><img src="images/euclidselements.png" alt="Euclid's Elements"></a>
             <div class="app-card-body">
-              <h2><a href="math/euclidselements/">Euclid's Elements</a></h2>
+              <h2><a href="math/euclidselements/">Euclid's Elements (Opus 5.5)</a></h2>
               <p>"There is no royal road to geometry," Euclid famously told King Ptolemy I of Egypt, but these 36 exercises from Euclid's 13 books written in 300 BC might help.</p>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <a class="thumb-link" href="math/coastlineparadox/"><img src="images/coastlineparadox.png" alt="Coastline Paradox"></a>
+            <div class="app-card-body">
+              <h2><a href="math/coastlineparadox/">Coastline Paradox (Opus 5.5)</a></h2>
+              <p>How long is the coastline? It depends on the length of your ruler. Coasts are fractals that grow in lenght the more detailed you measure them.</p>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <a class="thumb-link" href="math/numberloops/"><img src="images/numberloops.png" alt="Number Loops"></a>
+            <div class="app-card-body">
+              <h2><a href="math/numberloops/">Number Loops (Opus 5.5)</a></h2>
+              <p>Some algorithms produce loops of number sequences. Do the algorithms produce loops for all numbers? You can explore them here.</p>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <a class="thumb-link" href="math/hammingballs/"><img src="images/hammingballs.png" alt="Hamming Balls"></a>
+            <div class="app-card-body">
+              <h2><a href="math/hammingballs/">Hamming Balls (Opus 5.5)</a></h2>
+              <p>Visualize binary strings as cubes of various dimensions. Try to find a way to pack as many together as possible to send codes.</p>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <a class="thumb-link" href="math/montecarlo/"><img src="images/montecarlo.png" alt="Monte Carlo"></a>
+            <div class="app-card-body">
+              <h2><a href="math/montecarlo/">Monte Carlo Lab (Opus 5.5)</a></h2>
+              <p>See how, as the probabilty of an early event changes, it can change the probability of events further down the chain.</p>
             </div>
           </div>
 
@@ -619,6 +649,14 @@
       <!-- ══════════════════════════════════════════════ GAMES ══ -->
       <div id="section-games" class="section-panel">
         <div class="app-grid">
+
+          <div class="app-card">
+            <a class="thumb-link" href="math/tangrams/"><img src="images/tangrams.png" alt="Tangrams"></a>
+            <div class="app-card-body">
+              <h2><a href="math/tangrams/">Tangrams (Opus 5.5)</a></h2>
+              <p>Classic game of building pictures with a set collection of shapes.</p>
+            </div>
+          </div>
 
           <div class="app-card">
             <a class="thumb-link" href="games/gotcha/"><img src="images/gotcha.png" alt="Gotcha!"></a>
@@ -748,6 +786,16 @@
           </div>
 
         </div>
+      </div>
+
+      <div style="width: 90%">
+        <b>Welcome!</b> Here you will find a growing collection of javascript apps I have built or built-upon to help explain concepts and tutor my two boys in math and literacy. If you like this collection, please fork it and make it your own! Here are a few principles I try to maintain with each new app I add to the collection:
+        <ul>
+          <li>I <em>try</em> to keep them mobile-friendly as young children can interact with touch-screens easier than with a mouse and keyboard.</li>
+          <li>I put all of the main javascript, css, and html into the index.html file so that new and younger programmers can see everything in one place.</li>
+          <li>With a few exceptions, all of these are capable of loading into a browser from the local drive. This way new and budding hackers don't need to mess with setting up web servers or needing an internet connection to run them and can develop in a text editor.</li>
+          <li>As of 2026, I have started using <a href="https://claude.ai/">claude.ai</a> to rapidly prototype and produce applications that I previously did not have the time or skill to construct. These are marked with a "(claude.ai)" to identify them.</li>
+        </ul>
       </div>
 
       <footer class="site-footer">

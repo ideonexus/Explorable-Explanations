@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guess the Function</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090d18;
+    --panel: #111829;
+    --panel2: #16203a;
+    --line: #22304f;
+    --text: #dfe7ff;
+    --dim: #8693b5;
+    --cyan: #4ff0ff;
+    --mag: #ff5fd2;
+    --gold: #ffd166;
+    --green: #5dfc9b;
+    --red: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(ellipse at top, #13203f 0%, var(--bg) 60%) fixed;
+    color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; min-height: 100vh;
+  }
+  header { text-align: center; padding: 22px 12px 6px; }
+  h1 {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; margin: 0; letter-spacing: 3px;
+    font-size: clamp(26px, 5vw, 44px);
+    background: linear-gradient(90deg, var(--cyan), var(--mag)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 12px rgba(79,240,255,.35));
+  }
+  .subtitle { color: var(--dim); margin-top: 6px; font-size: 15px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 10px 16px 40px; }
+
+  .topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 10px 0 16px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+  .seg button { background: transparent; border: none; color: var(--dim); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-family: 'Orbitron'; font-size: 12px; letter-spacing: 1px; }
+  .seg button.on { background: linear-gradient(135deg, rgba(79,240,255,.2), rgba(255,95,210,.2)); color: var(--text); box-shadow: inset 0 0 0 1px rgba(79,240,255,.5); }
+  .statsbar { display: flex; gap: 14px; font-family: 'Space Mono'; font-size: 13px; color: var(--dim); flex-wrap: wrap; }
+  .statsbar b { color: var(--gold); }
+
+  .btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); padding: 9px 16px; border-radius: 10px; cursor: pointer; font-family: 'DM Sans'; font-weight: 700; font-size: 14px; transition: .15s; }
+  .btn:hover { border-color: var(--cyan); box-shadow: 0 0 10px rgba(79,240,255,.25); }
+  .btn.primary { background: linear-gradient(135deg, #1b8fa0, #8b2f86); border-color: transparent; }
+  .btn.primary:hover { filter: brightness(1.15); }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .panel h2 { font-family: 'Orbitron'; font-size: 13px; letter-spacing: 2px; color: var(--cyan); margin: 0 0 12px; text-transform: uppercase; }
+  .col { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Function machine */
+  .machine { position: relative; height: 150px; margin-bottom: 12px; }
+  .box {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 150px; height: 96px;
+    border-radius: 14px; background: linear-gradient(160deg, #1d2a4d, #0f1630); border: 2px solid var(--mag);
+    box-shadow: 0 0 20px rgba(255,95,210,.35), inset 0 0 18px rgba(255,95,210,.15);
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    font-family: 'Orbitron'; font-weight: 700; font-size: 22px; color: var(--text);
+  }
+  .box small { font-family: 'Space Mono'; font-size: 11px; color: var(--dim); margin-top: 4px; letter-spacing: 1px; }
+  .box.busy { animation: shake .5s; }
+  @keyframes shake { 0%,100%{transform:translate(-50%,-50%)} 20%{transform:translate(-52%,-50%) rotate(-2deg)} 40%{transform:translate(-48%,-50%) rotate(2deg)} 60%{transform:translate(-51%,-50%)} 80%{transform:translate(-49%,-50%)} }
+  .gear { position: absolute; top: 6px; right: 8px; font-size: 16px; color: var(--mag); opacity: .7; }
+  .box.busy .gear { animation: spin .5s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ball {
+    position: absolute; top: 50%; padding: 6px 10px; border-radius: 20px; font-family: 'Space Mono'; font-weight: 700; font-size: 15px;
+    opacity: 0; transform: translateY(-50%); white-space: nowrap;
+  }
+  .ball.in { background: rgba(79,240,255,.15); border: 1px solid var(--cyan); color: var(--cyan); left: 0; }
+  .ball.out { background: rgba(255,209,102,.15); border: 1px solid var(--gold); color: var(--gold); right: 0; }
+  .ball.in.go { animation: feedIn .55s ease-in forwards; }
+  .ball.out.go { animation: feedOut .55s .45s ease-out forwards; }
+  @keyframes feedIn { 0%{opacity:1; left:0} 100%{opacity:0; left:38%} }
+  @keyframes feedOut { 0%{opacity:0; right:38%} 100%{opacity:1; right:0} }
+
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=text], input[type=password] {
+    flex: 1; min-width: 0; background: #0a1022; border: 1px solid var(--line); color: var(--text);
+    padding: 10px 12px; border-radius: 10px; font-family: 'Space Mono'; font-size: 15px; outline: none;
+  }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(79,240,255,.15); }
+  .label { font-family: 'Space Mono'; color: var(--dim); font-size: 15px; white-space: nowrap; }
+  .note { font-size: 12.5px; color: var(--dim); margin-top: 8px; line-height: 1.45; }
+  .err { color: var(--red); }
+  .ok { color: var(--green); }
+
+  /* History table */
+  .tablewrap { max-height: 260px; overflow-y: auto; border-radius: 10px; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-family: 'Space Mono'; font-size: 14px; }
+  th { position: sticky; top: 0; background: var(--panel2); color: var(--dim); font-weight: 400; text-align: right; padding: 7px 12px; font-size: 12px; letter-spacing: 1px; }
+  td { padding: 6px 12px; text-align: right; border-top: 1px solid #1a2440; }
+  td.src { text-align: left; font-family: 'DM Sans'; font-size: 11px; color: var(--dim); }
+  tr.newest td { background: rgba(79,240,255,.08); }
+  tr.check td { color: var(--mag); }
+  .empty { padding: 18px; text-align: center; color: var(--dim); font-size: 13px; }
+
+  /* Differences */
+  .diffs { font-family: 'Space Mono'; font-size: 13px; overflow-x: auto; }
+  .diffs table td, .diffs table th { padding: 4px 8px; text-align: center; border-top: none; }
+  .diffs th { position: static; background: none; text-align: left; }
+  .diffs tr.const td { color: var(--green); }
+  .diffs .verdict { margin-top: 8px; font-family: 'DM Sans'; font-size: 13px; color: var(--green); }
+
+  /* Plot */
+  .plotwrap { position: relative; width: 100%; aspect-ratio: 16/10; min-height: 260px; background: #070b16; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--dim); margin-top: 8px; align-items: center; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .legend label { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+  /* Guess */
+  .feedback { margin-top: 12px; min-height: 22px; font-size: 14.5px; line-height: 1.5; }
+  .feedback .big { font-family: 'Orbitron'; font-size: 18px; }
+  .reveal {
+    margin-top: 10px; padding: 14px; border-radius: 12px; background: rgba(93,252,155,.07); border: 1px solid rgba(93,252,155,.4);
+    font-family: 'Space Mono'; font-size: 20px; text-align: center; color: var(--green); display: none;
+  }
+  .reveal.lose { background: rgba(255,107,107,.07); border-color: rgba(255,107,107,.4); color: var(--red); }
+  .hints { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .hintlist { margin: 10px 0 0; padding-left: 20px; color: var(--gold); font-size: 14px; }
+  .hintlist li { margin-bottom: 4px; }
+  .scoreline { font-family: 'Space Mono'; font-size: 12.5px; color: var(--dim); margin-top: 10px; }
+  .scoreline b { color: var(--gold); }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-family: 'Orbitron'; font-size: 12px; letter-spacing: 2px; color: var(--cyan); }
+  .help { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 20px; margin-top: 12px; font-size: 13.5px; color: var(--dim); }
+  .help code { font-family: 'Space Mono'; color: var(--text); background: #0a1022; padding: 1px 6px; border-radius: 5px; }
+
+  /* Modal */
+  .modal { position: fixed; inset: 0; background: rgba(3,6,14,.82); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal.show { display: flex; }
+  .modal .panel { max-width: 480px; width: 100%; box-shadow: 0 0 40px rgba(255,95,210,.25); }
+  .modal p { color: var(--dim); font-size: 14px; line-height: 1.5; }
+
+  .flash { animation: flash 1s; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(93,252,155,.8); } 100% { box-shadow: 0 0 0 24px rgba(93,252,155,0); } }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<header>
+  <h1>GUESS THE FUNCTION</h1>
+  <div class="subtitle">A machine is hiding a rule. Feed it numbers, watch what comes out, and figure out the rule.</div>
+</header>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="seg" id="diffSeg">
+      <button data-d="easy">EASY</button>
+      <button data-d="medium">MEDIUM</button>
+      <button data-d="hard">HARD</button>
+      <button data-d="expert">EXPERT</button>
+      <button data-d="two">2-PLAYER</button>
+    </div>
+    <div class="statsbar">
+      <span>Score <b id="sTotal">0</b></span>
+      <span>Streak <b id="sStreak">0</b></span>
+      <span>Best streak <b id="sBest">0</b></span>
+      <span>Solved <b id="sSolved">0</b></span>
+    </div>
+    <button class="btn primary" id="newBtn">New function ⟳</button>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <h2>The Machine</h2>
+        <div class="machine">
+          <div class="ball in" id="inBall">x</div>
+          <div class="box" id="box"><span class="gear">⚙</span>f(x)<small id="diffLabel">EASY</small></div>
+          <div class="ball out" id="outBall">y</div>
+        </div>
+        <div class="row">
+          <span class="label">x =</span>
+          <input type="text" id="xIn" placeholder="e.g. 3, -2, 0.5" autocomplete="off">
+          <button class="btn primary" id="feedBtn">Feed</button>
+        </div>
+        <div class="note" id="xMsg">Any number from −1000 to 1000 works. Fractions like <code>1/2</code> are fine.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Readings</h2>
+        <div class="tablewrap"><table>
+          <thead><tr><th style="text-align:left">SOURCE</th><th>x</th><th>f(x)</th></tr></thead>
+          <tbody id="histBody"></tbody>
+        </table></div>
+      </div>
+
+      <div class="panel">
+        <h2>Difference Detective</h2>
+        <div class="diffs" id="diffs"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h2>Graph</h2>
+        <div class="plotwrap"><canvas id="plot"></canvas></div>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--cyan)"></span>Machine readings</span>
+          <label><input type="checkbox" id="showGuess" checked><span class="dot" style="background:var(--mag)"></span>Your last guess</label>
+          <span id="secretLegend" style="display:none"><span class="dot" style="background:var(--green)"></span>The hidden function</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Your Guess</h2>
+        <div class="row">
+          <span class="label">f(x) =</span>
+          <input type="text" id="gIn" placeholder="e.g. 2x^2 + 3" autocomplete="off">
+          <button class="btn primary" id="guessBtn">Guess</button>
+        </div>
+        <div class="note" id="gPreview">Type a formula using x. Any form that gives the same outputs counts: <code>2(x+1)</code> and <code>2x+2</code> are both right.</div>
+        <div class="feedback" id="feedback"></div>
+        <div class="reveal" id="reveal"></div>
+        <div class="hints">
+          <button class="btn" id="hintBtn">Hint (−15)</button>
+          <button class="btn ghost" id="giveBtn">Give up</button>
+        </div>
+        <ol class="hintlist" id="hintList"></ol>
+        <div class="scoreline" id="scoreLine"></div>
+
+        <details>
+          <summary>HOW TO WRITE FORMULAS</summary>
+          <div class="help">
+            <div><code>+ - * /</code> add, subtract, multiply, divide</div>
+            <div><code>x^2</code> or <code>x²</code> powers</div>
+            <div><code>3x</code>, <code>2(x+1)</code> implied multiply</div>
+            <div><code>|x - 3|</code> or <code>abs(x-3)</code> absolute value</div>
+            <div><code>sqrt(x)</code> square root</div>
+            <div><code>2^x</code> exponentials</div>
+            <div><code>x mod 5</code> or <code>mod(x,5)</code> remainder</div>
+            <div><code>floor(x/3)</code>, <code>ceil()</code>, <code>round()</code></div>
+            <div><code>min(a,b)</code>, <code>max(a,b)</code>, <code>pi</code>, <code>e</code></div>
+          </div>
+          <div class="note"><b>Scoring:</b> Easy 100 · Medium 250 · Hard 500 · Expert 1000. Free inputs: Easy 3 · Medium 5 · Hard 7 · Expert 9. Each input after those costs 10, each wrong guess costs 25, and hints cost 15 / 25 / 40. A solve always earns at least 10% of the base. A wrong guess shows you an x where your formula and the machine disagree.</div>
+          <div class="note"><b>Difference Detective:</b> feed the machine whole numbers in a row (like 0, 1, 2, 3, 4). If the first differences are constant, it's linear. If the second differences are constant, it's quadratic. Third differences, cubic.</div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="panel">
+    <h2>2-Player: Set the Secret</h2>
+    <p>Player 1: type a hidden function while Player 2 looks away. It's hidden as you type, and you can use anything from the formula guide.</p>
+    <div class="row">
+      <span class="label">f(x) =</span>
+      <input type="password" id="secretIn" placeholder="secret formula" autocomplete="off">
+      <button class="btn ghost" id="peekBtn" title="Show/hide">👁</button>
+    </div>
+    <div class="note" id="secretMsg">&nbsp;</div>
+    <div class="row" style="justify-content:flex-end; margin-top:12px; gap:10px">
+      <button class="btn ghost" id="cancelSecret">Cancel</button>
+      <button class="btn primary" id="lockSecret">Lock it in 🔒</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===LOGIC START===
+// ---------- Expression parser (no eval) ----------
+const FUNCS = {
+  abs: [1, Math.abs], sqrt: [1, Math.sqrt], floor: [1, Math.floor], ceil: [1, Math.ceil],
+  round: [1, Math.round], mod: [2, (a, b) => mmod(a, b)], min: [2, Math.min], max: [2, Math.max]
+};
+const CONSTS = { pi: Math.PI, e: Math.E };
+function mmod(a, b) { return ((a % b) + b) % b; }
+
+function normalize(src) {
+  let s = String(src).toLowerCase()
+    .replace(/[−–—]/g, '-').replace(/[×·∙]/g, '*').replace(/÷/g, '/')
+    .replace(/²/g, '^2').replace(/³/g, '^3').replace(/ˣ/g, '^x')
+    .replace(/⌊/g, 'floor(').replace(/⌋/g, ')').replace(/π/g, 'pi');
+  s = s.replace(/^\s*(y|f\s*\(\s*x\s*\))\s*=\s*/, '');
+  if (s.includes('=')) throw new Error('Just type the right-hand side, like 2x + 1.');
+  return s;
+}
+
+function tokenize(s) {
+  const toks = []; let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/[0-9.]/.test(c)) {
+      let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++;
+      const t = s.slice(i, j);
+      if (t === '.' || (t.match(/\./g) || []).length > 1) throw new Error(`"${t}" isn't a number.`);
+      toks.push({ t: 'num', v: parseFloat(t) }); i = j; continue;
+    }
+    if (/[a-z]/.test(c)) {
+      let j = i; while (j < s.length && /[a-z]/.test(s[j])) j++;
+      const word = s.slice(i, j); let w = word; i = j;
+      // split words like "xx" or "xsqrt" into known pieces
+      const known = Object.keys(FUNCS).concat(Object.keys(CONSTS)).sort((a, b) => b.length - a.length);
+      while (w.length) {
+        const k = known.find(n => w.startsWith(n));
+        if (k) { toks.push({ t: 'id', v: k }); w = w.slice(k.length); }
+        else if (w[0] === 'x') { toks.push({ t: 'x' }); w = w.slice(1); }
+        else throw new Error(`I don't know "${word}". Use x as the variable.`);
+      }
+      continue;
+    }
+    if ('+-*/^%(),|'.includes(c)) { toks.push({ t: c }); i++; continue; }
+    throw new Error(`I don't understand "${c}".`);
+  }
+  toks.push({ t: 'end' });
+  return toks;
+}
+
+class Parser {
+  constructor(toks) { this.t = toks; this.i = 0; this.abs = 0; }
+  peek() { return this.t[this.i]; }
+  next() { return this.t[this.i++]; }
+  expect(type, msg) { const k = this.next(); if (k.t !== type) throw new Error(msg || `Expected "${type}".`); }
+  parse() {
+    if (this.peek().t === 'end') throw new Error('Type a formula first.');
+    const n = this.expr();
+    if (this.peek().t !== 'end') throw new Error(`Something's off near "${this.peek().t === 'num' ? this.peek().v : this.peek().t}".`);
+    return n;
+  }
+  expr() {
+    let l = this.term();
+    while (this.peek().t === '+' || this.peek().t === '-') {
+      const op = this.next().t, r = this.term(), a = l;
+      l = op === '+' ? x => a(x) + r(x) : x => a(x) - r(x);
+    }
+    return l;
+  }
+  startsOperand(k) {
+    return k.t === 'num' || k.t === 'x' || (k.t === 'id' && k.v !== 'mod') || k.t === '(' || (k.t === '|' && this.abs === 0);
+  }
+  term() {
+    let l = this.unary();
+    for (;;) {
+      const k = this.peek(); let op;
+      if (k.t === '*' || k.t === '/' || k.t === '%') { op = k.t; this.next(); }
+      else if (k.t === 'id' && k.v === 'mod') { op = '%'; this.next(); }
+      else if (this.startsOperand(k)) op = '*';
+      else break;
+      const r = this.unary(), a = l;
+      l = op === '*' ? x => a(x) * r(x) : op === '/' ? x => a(x) / r(x) : x => mmod(a(x), r(x));
+    }
+    return l;
+  }
+  unary() {
+    const k = this.peek();
+    if (k.t === '-') { this.next(); const u = this.unary(); return x => -u(x); }
+    if (k.t === '+') { this.next(); return this.unary(); }
+    return this.power();
+  }
+  power() {
+    const b = this.primary();
+    if (this.peek().t === '^') { this.next(); const e = this.unary(); return x => Math.pow(b(x), e(x)); }
+    return b;
+  }
+  group(fn) { const saved = this.abs; this.abs = 0; const r = fn(); this.abs = saved; return r; }
+  primary() {
+    const k = this.next();
+    if (k.t === 'num') { const v = k.v; return () => v; }
+    if (k.t === 'x') return x => x;
+    if (k.t === '(') {
+      const e = this.group(() => this.expr());
+      this.expect(')', 'A "(" is missing its ")".');
+      return e;
+    }
+    if (k.t === '|') {
+      this.abs++;
+      const e = this.expr();
+      this.expect('|', 'An absolute value bar | is missing its partner.');
+      this.abs--;
+      return x => Math.abs(e(x));
+    }
+    if (k.t === 'id') {
+      if (k.v in CONSTS) { const v = CONSTS[k.v]; return () => v; }
+      const [arity, f] = FUNCS[k.v];
+      this.expect('(', `${k.v} needs parentheses, like ${k.v}(x).`);
+      const args = this.group(() => {
+        const a = [this.expr()];
+        while (this.peek().t === ',') { this.next(); a.push(this.expr()); }
+        return a;
+      });
+      this.expect(')', `${k.v}( is missing its ")".`);
+      if (args.length !== arity) throw new Error(`${k.v} takes ${arity} input${arity > 1 ? 's' : ''}.`);
+      return arity === 1 ? x => f(args[0](x)) : x => f(args[0](x), args[1](x));
+    }
+    if (k.t === 'end') throw new Error('Your formula ends too early.');
+    throw new Error(`Unexpected "${k.t}".`);
+  }
+}
+
+function compile(src) {
+  return new Parser(tokenize(normalize(src))).parse();
+}
+
+// ---------- Comparing functions ----------
+function same(a, b) {
+  const fa = Number.isFinite(a), fb = Number.isFinite(b);
+  if (!fa || !fb) return !fa && !fb;
+  return Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b));
+}
+function compareFns(secret, guess, extraXs) {
+  // Known readings are checked first, so a guess that contradicts the table gets called out on that
+  const byMag = (p, q) => Math.abs(p) - Math.abs(q) || p - q;
+  const known = [...new Set(extraXs || [])].sort(byMag);
+  const rest = [];
+  for (let x = -20; x <= 20; x++) if (!known.includes(x)) rest.push(x);
+  const list = known.concat(rest.sort(byMag));
+  let matches = 0, first = null;
+  for (const x of list) {
+    const a = secret(x), b = guess(x);
+    if (same(a, b)) matches++;
+    else if (!first) first = { x, a, b };
+  }
+  return { ok: !first, matches, total: list.length, counter: first };
+}
+
+function fmt(v) {
+  if (!Number.isFinite(v)) return 'undefined';
+  if (Math.abs(v) >= 1e9) return v.toExponential(3).replace('-', '−');
+  let r = Math.round(v * 1e4) / 1e4;
+  if (Object.is(r, -0)) r = 0;
+  return String(r).replace('-', '−');
+}
+
+// ---------- Hidden function generators ----------
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const rnz = (a, b) => { let v; do { v = ri(a, b); } while (v === 0); return v; };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const SUP = { 2: '²', 3: '³' };
+const M = '−';
+
+function polyText(c) {
+  const deg = c.length - 1; let s = '';
+  c.forEach((k, i) => {
+    const d = deg - i;
+    if (k === 0) return;
+    const a = Math.abs(k);
+    const coef = (a === 1 && d > 0) ? '' : String(a);
+    const v = d === 0 ? '' : d === 1 ? 'x' : 'x' + SUP[d];
+    s += s === '' ? (k < 0 ? M : '') : (k < 0 ? ` ${M} ` : ' + ');
+    s += coef + v;
+  });
+  return s || '0';
+}
+function polyFn(c) { return x => c.reduce((acc, k) => acc * x + k, 0); }
+function addConst(text, k) { return k === 0 ? text : `${text} ${k < 0 ? M : '+'} ${Math.abs(k)}`; }
+function shiftText(h) { return h === 0 ? 'x' : `x ${h > 0 ? M : '+'} ${Math.abs(h)}`; }
+function poly(c, family, hints) { return { text: polyText(c), fn: polyFn(c), family, hints }; }
+function sgn(n) { return n < 0 ? `${M}${Math.abs(n)}` : String(n); }
+
+const GENERATORS = {
+  easy: [
+    () => { const b = ri(1, 12); return poly([1, b], 'Add a number', ['It\'s linear: a straight line.', 'Every time x goes up by 1, f(x) goes up by exactly 1.', `f(0) = ${b}. Look at what the machine does to 0.`]); },
+    () => { const b = ri(1, 9); return poly([1, -b], 'Subtract a number', ['It\'s linear: a straight line.', 'Every time x goes up by 1, f(x) goes up by exactly 1.', `f(0) = ${sgn(-b)}.`]); },
+    () => { const a = ri(2, 10); return poly([a, 0], 'Multiply by a number', ['It\'s linear: a straight line through the origin.', 'f(0) = 0. Try f(1).', `The machine multiplies by ${a}.`]); },
+    () => { const a = ri(2, 6), b = ri(1, 10); return poly([a, b], 'Multiply, then add', ['It\'s linear: a straight line.', `Each step of 1 in x changes f(x) by ${a}.`, `f(0) = ${b}.`]); },
+  ],
+  medium: [
+    () => { const a = rnz(-7, 7), b = ri(-12, 12); return poly([a, b], 'Linear', ['It\'s linear: a straight line.', `The slope is ${sgn(a)}.`, `f(0) = ${sgn(b)}.`]); },
+    () => { const b = ri(-9, 9); const t = addConst('x/2', b); return { text: t, fn: x => x / 2 + b, family: 'Linear with a fraction slope', hints: ['It\'s linear, but the slope isn\'t a whole number.', 'Even inputs give whole-number outputs; odd ones give halves.', `f(0) = ${sgn(b)}.`] }; },
+    () => { const c = ri(-9, 9); return poly([1, 0, c], 'Square plus a constant', ['It\'s quadratic: a U-shaped parabola.', 'f(x) and f(−x) are always equal.', `f(0) = ${sgn(c)}.`]); },
+    () => { const a = pick([-3, -2, -1, 2, 3, 4]); return poly([a, 0, 0], 'Scaled square', ['It\'s quadratic: a parabola.', 'f(0) = 0, and f(x) = f(−x).', `f(1) = ${sgn(a)}.`]); },
+    () => { const b = rnz(-6, 6); return poly([1, b, 0], 'Square plus linear', ['It\'s quadratic: a parabola.', 'f(0) = 0, but the graph isn\'t symmetric around x = 0.', `The x-term has coefficient ${sgn(b)}.`]); },
+  ],
+  hard: [
+    () => { const a = rnz(-3, 3), b = ri(-6, 6), c = ri(-9, 9); return poly([a, b, c], 'Quadratic', ['It\'s quadratic: second differences are constant.', `The second difference is ${sgn(2 * a)}. Half of that is the x² coefficient.`, `f(0) = ${sgn(c)}.`]); },
+    () => { const c = ri(-9, 9); return poly([1, 0, 0, c], 'Cube plus a constant', ['It\'s a cubic: third differences are constant.', 'f(x) − f(0) is the opposite of f(−x) − f(0).', `f(0) = ${sgn(c)}.`]); },
+    () => { const p = ri(-6, 6), q = ri(-6, 6); return { text: `(${shiftText(p)})(${shiftText(q)})`, fn: x => (x - p) * (x - q), family: 'Factored quadratic', hints: ['It\'s quadratic: a parabola that opens upward.', 'Find the inputs that give 0.', `One of the inputs that gives 0 is x = ${sgn(p)}.`] }; },
+    () => { const h = rnz(-5, 5), k = ri(-5, 5); return { text: addConst(`|${shiftText(h)}|`, k), fn: x => Math.abs(x - h) + k, family: 'Shifted absolute value', hints: ['The graph is a V shape.', `The tip of the V is at x = ${sgn(h)}.`, `The lowest output is ${sgn(k)}.`] }; },
+    () => { const a = pick([2, 3, -1, -2]), b = ri(-6, 6); return { text: addConst(`${a === -1 ? M : a < 0 ? M + Math.abs(a) : a}|x|`, b), fn: x => a * Math.abs(x) + b, family: 'Scaled absolute value', hints: ['The graph is a V shape, and f(x) = f(−x).', `The slope on the right side is ${sgn(a)}.`, `f(0) = ${sgn(b)}.`] }; },
+    () => { const c = ri(-5, 5); return { text: addConst('2ˣ', c), fn: x => Math.pow(2, x) + c, family: 'Exponential', hints: ['It grows faster and faster: try big inputs and negative ones.', 'The differences f(x+1) − f(x) double each step.', `f(0) = ${sgn(1 + c)}.`] }; },
+  ],
+  expert: [
+    () => { const a = pick([-2, -1, 1, 2]), b = ri(-4, 4), c = ri(-5, 5), d = ri(-9, 9); return poly([a, b, c, d], 'Cubic', ['It\'s a cubic: third differences are constant.', `The third difference is ${sgn(6 * a)}. Divide by 6 for the x³ coefficient.`, `f(0) = ${sgn(d)}.`]); },
+    () => { const n = ri(3, 7), k = pick([0, 0, ri(1, 5)]); return { text: addConst(`x mod ${n}`, k), fn: x => mmod(x, n) + k, family: 'Remainder (modular)', hints: ['The outputs repeat in a cycle.', `The cycle is ${n} long.`, 'It\'s the remainder after dividing x by something.'] }; },
+    () => { const n = ri(2, 5), k = ri(-3, 3); return { text: addConst(`floor(x/${n})`, k), fn: x => Math.floor(x / n) + k, family: 'Staircase (floor)', hints: ['The graph is a staircase: outputs stay flat, then jump.', `Each step is ${n} wide.`, 'Divide, then round down.'] }; },
+    () => { const a = ri(2, 5), b = pick([2, 3]); return { text: `${a}·${b}ˣ`, fn: x => a * Math.pow(b, x), family: 'Exponential growth', hints: ['Each output is a fixed multiple of the one before it.', `f(x+1) ÷ f(x) is always ${b}.`, `f(0) = ${a}.`] }; },
+    () => { const k = ri(2, 16); return { text: `|x² ${M} ${k}|`, fn: x => Math.abs(x * x - k), family: 'Folded parabola', hints: ['It looks like a parabola, but it never goes below 0.', `It's a parabola that has been "folded up" where it would go negative. f(0) = ${k}.`, 'It uses absolute value bars around something squared.'] }; },
+    () => { const a = pick([-1, 1]), m = ri(1, 4), b = ri(-5, 5); return { text: addConst(`${a < 0 ? M : ''}x² + ${m}x`.replace('+ 1x', '+ x'), b), fn: x => a * x * x + m * x + b, family: 'Quadratic', hints: ['It\'s quadratic: second differences are constant.', `The second difference is ${sgn(2 * a)}.`, `f(0) = ${sgn(b)}.`] }; },
+  ]
+};
+
+function generate(diff) { return pick(GENERATORS[diff])(); }
+
+const BASE = { easy: 100, medium: 250, hard: 500, expert: 1000, two: 0 };
+const FREE = { easy: 3, medium: 5, hard: 7, expert: 9, two: 3 };
+const HINT_COST = [15, 25, 40];
+function scoreFor(diff, queries, wrong, hintsUsed) {
+  const base = BASE[diff];
+  let cost = 10 * Math.max(0, queries - FREE[diff]) + 25 * wrong;
+  for (let i = 0; i < hintsUsed; i++) cost += HINT_COST[i];
+  return Math.max(Math.round(base * 0.1), base - cost);
+}
+
+// Longest run of consecutive whole-number inputs, with finite differences
+function differenceTable(points) {
+  const ints = [...new Map(points.filter(p => Number.isInteger(p.x) && Number.isFinite(p.y)).map(p => [p.x, p.y])).entries()]
+    .sort((a, b) => a[0] - b[0]);
+  let best = [], cur = [];
+  for (const pt of ints) {
+    if (cur.length && pt[0] === cur[cur.length - 1][0] + 1) cur.push(pt); else cur = [pt];
+    if (cur.length > best.length) best = cur.slice();
+  }
+  if (best.length < 3) return null;
+  const rows = [best.map(p => p[1])];
+  while (rows.length < 4 && rows[rows.length - 1].length > 1) {
+    const r = rows[rows.length - 1];
+    rows.push(r.slice(1).map((v, i) => v - r[i]));
+  }
+  let constLevel = null;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.length >= 2 && r.every(v => same(v, r[0]))) { constLevel = i; break; }
+  }
+  return { xs: best.map(p => p[0]), rows, constLevel };
+}
+// ===LOGIC END===
+
+// ---------- State & storage ----------
+const $ = id => document.getElementById(id);
+let state = null;
+let diff = 'easy';
+let stats = loadStats();
+
+function loadStats() {
+  const blank = { total: 0, streak: 0, bestStreak: 0, solved: 0 };
+  try { return Object.assign(blank, JSON.parse(localStorage.getItem('gtf-stats') || '{}')); } catch (e) { return blank; }
+}
+function saveStats() { try { localStorage.setItem('gtf-stats', JSON.stringify(stats)); } catch (e) {} }
+function renderStats() {
+  $('sTotal').textContent = stats.total; $('sStreak').textContent = stats.streak;
+  $('sBest').textContent = stats.bestStreak; $('sSolved').textContent = stats.solved;
+}
+
+function setDiff(d) {
+  diff = d;
+  document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === d));
+  try { localStorage.setItem('gtf-diff', d); } catch (e) {}
+  newRound();
+}
+
+function newRound() {
+  if (diff === 'two') { openSecretModal(); return; }
+  startRound(generate(diff));
+}
+
+function startRound(secret) {
+  state = { secret, points: [], queries: 0, wrong: 0, hints: 0, over: false, lastGuess: null, newest: null };
+  $('diffLabel').textContent = diff === 'two' ? '2-PLAYER' : diff.toUpperCase();
+  $('feedback').innerHTML = ''; $('reveal').style.display = 'none'; $('reveal').className = 'reveal';
+  $('hintList').innerHTML = ''; $('gIn').value = ''; $('xIn').value = '';
+  $('secretLegend').style.display = 'none';
+  $('xMsg').innerHTML = `Any number from −1000 to 1000 works. Fractions like <code>1/2</code> are fine. ` +
+    (diff === 'two' ? '' : `You get <b style="color:var(--gold)">${FREE[diff]} free inputs</b> this round, worth up to <b style="color:var(--gold)">${BASE[diff]}</b> points.`);
+  $('gPreview').innerHTML = 'Type a formula using x. Any form that gives the same outputs counts: <code>2(x+1)</code> and <code>2x+2</code> are both right.';
+  $('guessBtn').disabled = false; $('giveBtn').disabled = false;
+  $('hintBtn').disabled = diff === 'two';
+  updateHintBtn(); renderAll(); $('xIn').focus();
+}
+
+function updateHintBtn() {
+  if (diff === 'two') { $('hintBtn').textContent = 'No hints in 2-player'; return; }
+  const n = state.hints;
+  $('hintBtn').textContent = n >= 3 ? 'No more hints' : `Hint ${n + 1} (−${HINT_COST[n]})`;
+  $('hintBtn').disabled = n >= 3 || state.over;
+}
+
+// ---------- Feeding the machine ----------
+function feed() {
+  const raw = $('xIn').value.trim();
+  if (!raw) return;
+  let x;
+  try {
+    const f = compile(raw);
+    if (tokenize(normalize(raw)).some(t => t.t === 'x')) throw new Error('Feed it a number, not a formula.');
+    x = f(0);
+  } catch (e) { $('xMsg').innerHTML = `<span class="err">${e.message}</span>`; return; }
+  if (!Number.isFinite(x) || Math.abs(x) > 1000) { $('xMsg').innerHTML = '<span class="err">Pick a number between −1000 and 1000.</span>'; return; }
+  x = Math.round(x * 1e6) / 1e6;
+  const y = state.secret.fn(x);
+  const existing = state.points.find(p => same(p.x, x));
+  if (existing) {
+    $('xMsg').innerHTML = `You already know f(${fmt(x)}) = ${fmt(existing.y)}. No charge.`;
+    state.newest = existing;
+  } else {
+    const p = { x, y, src: 'you' };
+    state.points.push(p); state.newest = p;
+    if (!state.over) state.queries++;
+    const free = Math.max(0, FREE[diff] - state.queries);
+    $('xMsg').innerHTML = state.over ? 'Round over, so inputs are free now. Keep exploring.'
+      : free > 0 ? `${free} free input${free > 1 ? 's' : ''} left.` : 'Each extra input costs 10 points.';
+  }
+  animate(x, state.newest.y);
+  $('xIn').value = ''; $('xIn').focus();
+  renderAll();
+}
+
+function animate(x, y) {
+  const inB = $('inBall'), outB = $('outBall'), box = $('box');
+  inB.textContent = fmt(x); outB.textContent = fmt(y);
+  [inB, outB, box].forEach(el => { el.classList.remove('go', 'busy'); void el.offsetWidth; });
+  inB.classList.add('go'); outB.classList.add('go'); box.classList.add('busy');
+}
+
+// ---------- Guessing ----------
+function previewGuess() {
+  const raw = $('gIn').value.trim();
+  if (!raw) { $('gPreview').innerHTML = 'Type a formula using x.'; return; }
+  try {
+    const f = compile(raw);
+    $('gPreview').innerHTML = `<span class="ok">✓ Reads OK.</span> Your f(0) = ${fmt(f(0))}, f(1) = ${fmt(f(1))}, f(2) = ${fmt(f(2))}`;
+  } catch (e) { $('gPreview').innerHTML = `<span class="err">${e.message}</span>`; }
+}
+
+function guess() {
+  if (state.over) return;
+  const raw = $('gIn').value.trim();
+  if (!raw) return;
+  let g;
+  try { g = compile(raw); } catch (e) { $('feedback').innerHTML = `<span class="err">${e.message}</span>`; return; }
+  state.lastGuess = { text: raw, fn: g };
+  const res = compareFns(state.secret.fn, g, state.points.map(p => p.x));
+  if (res.ok) return win(raw);
+  state.wrong++;
+  const c = res.counter;
+  const knownPt = state.points.find(p => same(p.x, c.x));
+  if (!knownPt) {
+    const p = { x: c.x, y: c.a, src: 'check' };
+    state.points.push(p); state.newest = p;
+  } else state.newest = knownPt;
+  const pct = Math.round(100 * res.matches / res.total);
+  $('feedback').innerHTML =
+    `<span class="big err">Not quite.</span> ` +
+    (pct >= 50 ? `You match ${res.matches} of ${res.total} test points, so you're close. ` : '') +
+    `At <b>x = ${fmt(c.x)}</b> the machine gives <b style="color:var(--cyan)">${fmt(c.a)}</b>, but your formula gives <b style="color:var(--mag)">${fmt(c.b)}</b>. ` +
+    (knownPt ? 'That reading was already in your table. Check your guess against it before trying again.' : 'That reading has been added to your table for free.');
+  renderAll();
+}
+
+function win(raw) {
+  state.over = true;
+  const pts = diff === 'two' ? 0 : scoreFor(diff, state.queries, state.wrong, state.hints);
+  if (diff !== 'two') {
+    stats.total += pts; stats.solved++; stats.streak++;
+    stats.bestStreak = Math.max(stats.bestStreak, stats.streak); saveStats(); renderStats();
+  }
+  const sameText = raw.replace(/\s/g, '') === state.secret.text.replace(/\s/g, '');
+  $('feedback').innerHTML = `<span class="big ok">Cracked it!</span> ` +
+    (diff === 'two' ? '' : `+<b style="color:var(--gold)">${pts}</b> points. `) +
+    `You used ${state.queries} input${state.queries === 1 ? '' : 's'}` + (state.wrong ? ` and ${state.wrong} wrong guess${state.wrong > 1 ? 'es' : ''}` : '') + '.' +
+    (sameText ? '' : ' Your formula looks different from the machine\'s, but they give the same outputs. That still counts.');
+  showReveal(false);
+  $('reveal').classList.add('flash');
+  confetti();
+}
+
+function giveUp() {
+  if (state.over) return;
+  state.over = true;
+  if (diff !== 'two') { stats.streak = 0; saveStats(); renderStats(); }
+  $('feedback').innerHTML = '<span class="big err">The machine wins this round.</span> Here\'s what it was hiding. Try a few inputs to see how it works, then press New function.';
+  showReveal(true);
+}
+
+function showReveal(lost) {
+  const r = $('reveal');
+  r.style.display = 'block'; r.classList.toggle('lose', lost);
+  r.innerHTML = `f(x) = ${state.secret.text}<div style="font-family:'DM Sans';font-size:13px;margin-top:6px;opacity:.8">${state.secret.family || 'Custom function'}</div>`;
+  $('secretLegend').style.display = '';
+  $('guessBtn').disabled = true; $('giveBtn').disabled = true; updateHintBtn();
+  $('xMsg').innerHTML = 'Round over, so inputs are free now. Keep exploring.';
+  renderAll();
+}
+
+function hint() {
+  if (state.over || diff === 'two' || state.hints >= 3) return;
+  const li = document.createElement('li');
+  li.textContent = state.secret.hints[state.hints];
+  $('hintList').appendChild(li);
+  state.hints++;
+  updateHintBtn(); renderAll();
+}
+
+// ---------- Rendering ----------
+function renderAll() { renderTable(); renderDiffs(); renderScoreLine(); drawPlot(); }
+
+function renderTable() {
+  const body = $('histBody');
+  if (!state.points.length) { body.innerHTML = '<tr><td colspan="3" class="empty">No readings yet. Feed the machine a number.</td></tr>'; return; }
+  const sorted = state.points.slice().sort((a, b) => a.x - b.x);
+  body.innerHTML = sorted.map(p =>
+    `<tr class="${p === state.newest ? 'newest' : ''} ${p.src === 'check' ? 'check' : ''}"><td class="src">${p.src === 'check' ? 'from a guess' : 'you'}</td><td>${fmt(p.x)}</td><td>${fmt(p.y)}</td></tr>`).join('');
+}
+
+function renderDiffs() {
+  const el = $('diffs');
+  const t = differenceTable(state.points);
+  if (!t) { el.innerHTML = '<div class="note" style="margin:0">Feed 3 or more whole numbers in a row (like 1, 2, 3) to look for a pattern in the differences.</div>'; return; }
+  const names = ['f(x)', 'Δ¹', 'Δ²', 'Δ³'];
+  // Staggered layout: 2n−1 columns; row i puts its j-th value in column i + 2j,
+  // so each difference sits between the two numbers it came from.
+  const cols = 2 * t.xs.length - 1;
+  const rowHtml = (cells, offset, style) => {
+    const out = Array(cols).fill('<td></td>');
+    cells.forEach((v, j) => { out[offset + 2 * j] = `<td style="${style || ''}">${v}</td>`; });
+    return out.join('');
+  };
+  let html = '<table><tr><th>x</th>' + rowHtml(t.xs.map(fmt), 0, 'color:var(--dim)') + '</tr>';
+  t.rows.forEach((r, i) => {
+    html += `<tr class="${t.constLevel === i ? 'const' : ''}"><th>${names[i]}</th>${rowHtml(r.map(fmt), i)}</tr>`;
+  });
+  html += '</table>';
+  const kinds = { 1: 'linear (a straight line)', 2: 'quadratic (a parabola)', 3: 'cubic' };
+  if (t.constLevel) html += `<div class="verdict">Δ${['', '¹', '²', '³'][t.constLevel]} is constant, so it acts like a ${kinds[t.constLevel]} on these inputs.</div>`;
+  else if (t.rows.length < 4) html += '<div class="note">No constant row yet. Add more inputs in a row to dig deeper.</div>';
+  else html += '<div class="note">No constant row up to Δ³. It might not be a polynomial. Look for repeats, doubling, or jumps.</div>';
+  el.innerHTML = html;
+}
+
+function renderScoreLine() {
+  if (diff === 'two') { $('scoreLine').innerHTML = `Inputs used: <b>${state.queries}</b> · Wrong guesses: <b>${state.wrong}</b>`; return; }
+  const now = scoreFor(diff, state.queries, state.wrong, state.hints);
+  $('scoreLine').innerHTML = state.over ? '' :
+    `If you solve it now: <b>${now}</b> pts · Inputs: ${state.queries} · Wrong guesses: ${state.wrong} · Hints: ${state.hints}`;
+}
+
+function niceStep(span) {
+  const raw = span / 8, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p;
+}
+
+function drawPlot() {
+  const cv = $('plot');
+  const ctx = cv.getContext && cv.getContext('2d');
+  if (!ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const pts = state.points.filter(p => Number.isFinite(p.y));
+  let xmin = -10, xmax = 10;
+  pts.forEach(p => { xmin = Math.min(xmin, p.x - 1); xmax = Math.max(xmax, p.x + 1); });
+  let ymin = Infinity, ymax = -Infinity;
+  pts.forEach(p => { ymin = Math.min(ymin, p.y); ymax = Math.max(ymax, p.y); });
+  if (state.over) {
+    for (let i = 0; i <= 60; i++) { const y = state.secret.fn(xmin + (xmax - xmin) * i / 60); if (Number.isFinite(y) && Math.abs(y) < 1e6) { ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); } }
+  }
+  if (!Number.isFinite(ymin)) { ymin = -10; ymax = 10; }
+  if (ymax - ymin < 10) { const mid = (ymax + ymin) / 2; ymin = mid - 5; ymax = mid + 5; }
+  const pad = (ymax - ymin) * 0.12; ymin -= pad; ymax += pad;
+  if (ymin > 0 && ymin < (ymax - ymin) * 0.4) ymin = -(ymax - ymin) * 0.05;
+  if (ymax < 0 && -ymax < (ymax - ymin) * 0.4) ymax = (ymax - ymin) * 0.05;
+
+  const L = 44, R = 12, T = 12, B = 28;
+  const sx = x => L + (x - xmin) / (xmax - xmin) * (W - L - R);
+  const sy = y => T + (ymax - y) / (ymax - ymin) * (H - T - B);
+
+  // grid
+  ctx.font = '11px "Space Mono", monospace'; ctx.lineWidth = 1;
+  const xs = niceStep(xmax - xmin), ys = niceStep(ymax - ymin);
+  ctx.strokeStyle = '#16213b'; ctx.fillStyle = '#5d6a8c';
+  ctx.textAlign = 'center';
+  for (let x = Math.ceil(xmin / xs) * xs; x <= xmax; x += xs) {
+    ctx.beginPath(); ctx.moveTo(sx(x), T); ctx.lineTo(sx(x), H - B); ctx.stroke();
+    ctx.fillText(fmt(x), sx(x), H - 10);
+  }
+  ctx.textAlign = 'right';
+  for (let y = Math.ceil(ymin / ys) * ys; y <= ymax; y += ys) {
+    ctx.beginPath(); ctx.moveTo(L, sy(y)); ctx.lineTo(W - R, sy(y)); ctx.stroke();
+    ctx.fillText(fmt(y), L - 6, sy(y) + 4);
+  }
+  // axes
+  ctx.strokeStyle = '#3a4a73'; ctx.lineWidth = 1.5;
+  if (xmin <= 0 && xmax >= 0) { ctx.beginPath(); ctx.moveTo(sx(0), T); ctx.lineTo(sx(0), H - B); ctx.stroke(); }
+  if (ymin <= 0 && ymax >= 0) { ctx.beginPath(); ctx.moveTo(L, sy(0)); ctx.lineTo(W - R, sy(0)); ctx.stroke(); }
+
+  const curve = (fn, color, dash) => {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L, T, W - L - R, H - T - B); ctx.clip();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.setLineDash(dash || []);
+    ctx.shadowColor = color; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    let pen = false, prev = null; const N = 600, span = ymax - ymin;
+    for (let i = 0; i <= N; i++) {
+      const x = xmin + (xmax - xmin) * i / N, y = fn(x);
+      if (!Number.isFinite(y) || (prev !== null && Math.abs(y - prev) > span * 0.25)) { pen = false; prev = Number.isFinite(y) ? y : null; if (!Number.isFinite(y)) continue; }
+      const py = Math.max(-1e4, Math.min(1e4, sy(y)));
+      if (pen) ctx.lineTo(sx(x), py); else { ctx.moveTo(sx(x), py); pen = true; }
+      prev = y;
+    }
+    ctx.stroke(); ctx.restore();
+  };
+  if (state.over) curve(state.secret.fn, '#5dfc9b');
+  if (state.lastGuess && $('showGuess').checked) curve(state.lastGuess.fn, '#ff5fd2', [6, 5]);
+
+  // points
+  pts.forEach(p => {
+    const color = p.src === 'check' ? '#ff9de6' : '#4ff0ff';
+    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = p === state.newest ? 18 : 8;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), p === state.newest ? 6 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  });
+  if (state.newest && Number.isFinite(state.newest.y)) {
+    const p = state.newest; ctx.fillStyle = '#dfe7ff'; ctx.textAlign = sx(p.x) > W - 90 ? 'right' : 'left';
+    ctx.fillText(`(${fmt(p.x)}, ${fmt(p.y)})`, sx(p.x) + (ctx.textAlign === 'left' ? 10 : -10), sy(p.y) - 10);
+  }
+}
+
+// ---------- Confetti ----------
+function confetti() {
+  const cv = $('confetti'); const ctx = cv.getContext && cv.getContext('2d'); if (!ctx) return;
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ['#4ff0ff', '#ff5fd2', '#ffd166', '#5dfc9b'];
+  const bits = Array.from({ length: 140 }, () => ({ x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 14, vy: Math.random() * -12 - 2, c: pick(colors), r: Math.random() * 6, life: 0 }));
+  let frame = 0;
+  (function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    bits.forEach(b => { b.x += b.vx; b.y += b.vy; b.vy += .35; b.vx *= .99; ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, 4 + b.r, 3 + b.r / 2); });
+    if (++frame < 110) requestAnimationFrame(tick); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+
+// ---------- 2-player modal ----------
+function openSecretModal() {
+  $('modal').classList.add('show'); $('secretIn').value = ''; $('secretIn').type = 'password';
+  $('secretMsg').innerHTML = '&nbsp;'; setTimeout(() => $('secretIn').focus(), 50);
+}
+function lockSecret() {
+  const raw = $('secretIn').value.trim();
+  try {
+    const fn = compile(raw);
+    let finite = 0; for (let x = -10; x <= 10; x++) if (Number.isFinite(fn(x))) finite++;
+    if (finite < 5) throw new Error('That function is undefined for most whole numbers. Pick another.');
+    $('modal').classList.remove('show');
+    startRound({ text: raw, fn, family: 'Set by Player 1', hints: [] });
+  } catch (e) { $('secretMsg').innerHTML = `<span class="err">${e.message}</span>`; }
+}
+
+// ---------- Wiring ----------
+document.querySelectorAll('#diffSeg button').forEach(b => b.addEventListener('click', () => setDiff(b.dataset.d)));
+$('newBtn').addEventListener('click', newRound);
+$('feedBtn').addEventListener('click', feed);
+$('xIn').addEventListener('keydown', e => { if (e.key === 'Enter') feed(); });
+$('guessBtn').addEventListener('click', guess);
+$('gIn').addEventListener('keydown', e => { if (e.key === 'Enter') guess(); });
+$('gIn').addEventListener('input', previewGuess);
+$('hintBtn').addEventListener('click', hint);
+$('giveBtn').addEventListener('click', giveUp);
+$('showGuess').addEventListener('change', drawPlot);
+$('lockSecret').addEventListener('click', lockSecret);
+$('secretIn').addEventListener('keydown', e => { if (e.key === 'Enter') lockSecret(); });
+$('peekBtn').addEventListener('click', () => { $('secretIn').type = $('secretIn').type === 'password' ? 'text' : 'password'; });
+$('cancelSecret').addEventListener('click', () => { $('modal').classList.remove('show'); if (!state) setDiff('easy'); else if (diff === 'two' && !state.secret.family?.startsWith('Set')) setDiff('easy'); });
+window.addEventListener('resize', () => state && drawPlot());
+
+renderStats();
+let saved = 'easy'; try { saved = localStorage.getItem('gtf-diff') || 'easy'; } catch (e) {}
+setDiff(saved === 'two' ? 'easy' : saved);
+</script>
+</body>
+</html>
